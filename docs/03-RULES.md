@@ -69,7 +69,8 @@ itself (exception: a leader who has nothing else).
   - played in the last trick, it goes to the opponents — unless its side has won every
     previous trick, in which case the Excuse wins the last trick (slam);
   - if its side wins no trick at all in the deal, it goes to the opponents.
-  Value accounting: keeping the Excuse is +9 half-points −1 for the card given.
+  Value accounting: keeping the Excuse is +9 half-points −1 for the card given. The same exchange applies in the
+  other direction when the Excuse is lost in a last trick won by its own side.
 
 ## Score
 Target for the attack: 56 / 51 / 41 / 36 points with 0 / 1 / 2 / 3 oudlers captured.
@@ -84,7 +85,8 @@ More exactly: `S = (±(25 + diff) + pab) × mult ± poignées + chelem`.
   (or in the second-to-last trick when the attack makes a slam ending with the Excuse).
 - **Poignées**: 20/30/40 each, to the side that wins the deal, whoever showed it. Not multiplied.
 - **Chelem** (attack): announced and made +400, not announced and made +200, announced and
-  failed −200. Defence winning every trick: −200 for the attack.
+  failed −200. Defence winning every trick: −200 for the attack (in
+  all, also when the attack had announced a slam).
 
 `S` is paid by/to each defender: 
 - 3 players: taker +2S, each defender −S

@@ -27,7 +27,7 @@ so that each function and non-obvious block explains itself.
 | Linux build | `wails build -platform linux/amd64 -tags webkit2_41` |
 | Play in a normal browser (dev only) | `go run -tags devserver . -addr 127.0.0.1:8787` |
 | Go tests | `go test ./...` |
-| JS tests (Node 22, no dependency) | `node --test tests/js/` |
+| JS tests (Node 22, no dependency) | `node --test "tests/js/*.test.mjs"` |
 | Browser end-to-end tests | `node tests/e2e/run.mjs` |
 | Compare AI levels | `go run ./cmd/arena` |
 
@@ -59,7 +59,7 @@ tests/            js/ (node --test) and e2e/ (Playwright)
    cards before the deal is over.
 4. **`static/js/api.js` is the only file touching `window.go`.** `state.js` holds shared state.
 5. **Every visible string goes through `t('key')`** and exists in fr, en, de and es.
-   `node --test tests/js/` fails on a missing or orphan key.
+   `node --test "tests/js/*.test.mjs"` fails on a missing or orphan key.
 6. **Offline.** No CDN, no remote font, no network call.
 7. **Points are integers in half-points** (`Half`), never floats, until display.
 8. **No `Math.random`-style global randomness in Go**: pass a `*rand.Rand`, so any deal can

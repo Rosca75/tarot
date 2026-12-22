@@ -1,0 +1,119 @@
+/* One playing card and its states. The size comes from --card-w; the table decides where
+   cards go. Structure (see cardMarkup in js/cards/index.js):
+
+   .card [--card-w]            size, states, focus; .has-back on cards that can turn over
+     .card-inner               turns over in 3D
+       .card-face.card-front   <svg>
+       .card-face.card-back    <svg>   (only with .has-back)
+
+   Lifts use the `translate` property, so `transform` stays free for the fan layout and
+   for flight animations. To enlarge a card at rest, change --card-w: a CSS scale on a card
+   that turns over is drawn blurred. */
+
+.card {
+  --card-w: 100px;
+  --card-radius: calc(var(--card-w) * .065);
+  --card-lift: 0;
+  --card-ring: transparent;
+  position: relative;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.8);
+  padding: 0;
+  border: 0;
+  border-radius: var(--card-radius);
+  background: none;
+  color: inherit;
+  translate: 0 calc(var(--card-w) * var(--card-lift) * -1);
+  transition: translate calc(.16s * var(--speed, 1)) ease-out;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card-inner,
+.card-face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+.card-inner { position: relative; }
+
+.card-face {
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 calc(var(--card-w) * .01) calc(var(--card-w) * .03) rgba(16, 26, 48, .34);
+}
+
+.card-face > svg { display: block; width: 100%; height: 100%; pointer-events: none; }
+
+/* Turning over. Only the cards that need it pay for 3D. */
+.card.has-back { perspective: calc(var(--card-w) * 8); }
+.has-back > .card-inner {
+  transform-style: preserve-3d;
+  transition: transform calc(.42s * var(--speed, 1)) cubic-bezier(.45, .05, .3, 1);
+}
+.has-back .card-face { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.card-back { transform: rotateY(180deg); }
+.has-back.is-face-down > .card-inner { transform: rotateY(180deg); }
+
+/* The ring and the dimming veil sit above both faces and never catch the pointer. */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: 0 0 0 calc(var(--card-w) * .03) var(--card-ring);
+  transition: background-color calc(.16s * var(--speed, 1)) linear, box-shadow calc(.16s * var(--speed, 1)) linear;
+}
+
+/* ---- states ------------------------------------------------------------------------ */
+
+/* Playable now. A thin lamp-yellow edge is enough: often most of the hand is playable. */
+.card.is-legal { --card-lift: .05; --card-ring: var(--lamp, #FFC53D); cursor: pointer; }
+.card.is-legal::after { box-shadow: 0 0 0 max(2px, calc(var(--card-w) * .02)) var(--card-ring); }
+@media (hover: hover) {
+  .card.is-legal:hover { --card-lift: .16; }
+}
+
+/* Not allowed on this trick: veiled, still readable, and opaque over its neighbours. */
+.card.is-blocked { cursor: not-allowed; }
+.card.is-blocked::after { background: rgba(27, 42, 74, .42); }
+
+/* Picked by the player (discard, poignée, card waiting for confirmation). */
+.card.is-selected { --card-lift: .26; --card-ring: var(--lamp, #FFC53D); }
+.card.is-selected::after {
+  box-shadow: 0 0 0 max(3px, calc(var(--card-w) * .035)) var(--card-ring), 0 calc(var(--card-w) * .1) calc(var(--card-w) * .18) rgba(16, 26, 48, .3);
+}
+
+/* Currently wins the trick. */
+.card.is-winning { --card-lift: .12; }
+.card.is-winning::after {
+  box-shadow: 0 0 0 max(2px, calc(var(--card-w) * .03)) var(--lamp, #FFC53D), 0 0 calc(var(--card-w) * .3) rgba(255, 197, 61, .65);
+}
+
+/* The coach's advice: a green and white double ring that breathes. */
+.card.is-suggested { --card-lift: .16; --card-ring: var(--rim-light, #2E8A62); }
+.card.is-suggested::after {
+  box-shadow: 0 0 0 max(3px, calc(var(--card-w) * .03)) var(--card-ring), 0 0 0 max(5px, calc(var(--card-w) * .06)) var(--porcelain, #F4F8FA);
+  animation: card-advice calc(1.5s * var(--speed, 1)) ease-in-out infinite alternate;
+}
+.card.is-suggested.is-selected { --card-lift: .26; }
+
+@keyframes card-advice {
+  to {
+    box-shadow: 0 0 0 max(3px, calc(var(--card-w) * .03)) var(--card-ring), 0 0 0 max(7px, calc(var(--card-w) * .085)) var(--porcelain, #F4F8FA), 0 0 calc(var(--card-w) * .3) calc(var(--card-w) * .08) rgba(255, 224, 154, .7);
+  }
+}
+
+.card:focus-visible { outline: 3px solid var(--night, #1B2A4A); outline-offset: 4px; z-index: 1; }
+.card:focus-visible::after { box-shadow: 0 0 0 4px var(--lamp, #FFC53D); }
+
+@media (prefers-reduced-motion: reduce) {
+  .card, .card::after, .has-back > .card-inner { transition: none; }
+  .card.is-suggested::after { animation: none; }
+}
