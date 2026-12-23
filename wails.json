@@ -1,0 +1,19 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "tarot",
+  "outputfilename": "tarot",
+  "frontend:install": "",
+  "frontend:build": "",
+  "frontend:dev:watcher": "",
+  "frontend:dev:serverUrl": "",
+  "author": {
+    "name": "Rosca75"
+  },
+  "info": {
+    "companyName": "Rosca75",
+    "productName": "Tarot",
+    "productVersion": "1.0.0",
+    "copyright": "Copyright 2026 Rosca75. Apache License 2.0",
+    "comments": "French Tarot for 3, 4 and 5 players"
+  }
+}

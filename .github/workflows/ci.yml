@@ -1,0 +1,111 @@
+name: CI
+
+on:
+  push:
+    branches: [main, preview]
+  pull_request:
+    branches: [main, preview]
+  # The release workflow runs these checks before it builds anything.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Go 1.26: go.mod asks for 1.25 or later, and the Wails CLI v2.13.0 used by the
+# release does not work with Go 1.27.
+env:
+  GO_VERSION: "1.26"
+
+jobs:
+  test:
+    name: Vet and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - name: Keep LF line endings on Windows
+        run: git config --global core.autocrlf false
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev pkg-config
+
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: |
+          if [ -n "$(gofmt -l .)" ]; then
+            echo "The following files are not formatted:"
+            gofmt -l .
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      # devserver.go and its tests only exist with this tag.
+      - name: Vet the development server
+        run: go vet -tags devserver .
+
+      - name: Test
+        run: go test ./...
+
+      - name: Test the development server
+        run: go test -tags devserver .
+
+      # The same tags as "wails build", so that main.go is compiled too.
+      - name: Compile the desktop application (Linux)
+        if: runner.os == 'Linux'
+        run: go build -tags "desktop,production,webkit2_41" -o "$RUNNER_TEMP/tarot" .
+
+      - name: Compile the desktop application (Windows)
+        if: runner.os == 'Windows'
+        run: go build -tags "desktop,production" -o "$env:RUNNER_TEMP\tarot.exe" .
+
+      - name: JavaScript tests
+        run: node --test "tests/js/*.test.mjs"
+
+  e2e:
+    name: Browser end-to-end tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Playwright and Chromium
+        run: |
+          npm install -g playwright@1.63.0
+          playwright install --with-deps chromium
+
+      - name: Run the end-to-end suite
+        run: node tests/e2e/run.mjs

@@ -1,0 +1,51 @@
+/* Coach mode: Pixel's panel on the right of the table. */
+.tb-coach { grid-area: coach; z-index: 4; min-width: 0; min-height: 0; margin: 0 10px 4px 0; display: flex; flex-direction: column; border-radius: var(--radius-lg); background: var(--porcelain); box-shadow: var(--shadow-2); overflow: hidden; }
+.tb-coach-head { display: flex; gap: 10px; padding: 10px 12px; background: var(--enamel-pale); align-items: center; }
+.tb-coach-face { flex: none; width: 56px; height: 56px; }
+.tb-coach-phase { font-size: 15px; line-height: 1.28; min-height: 3.85em; display: flex; align-items: center; }
+.tb-coach-middle { position: relative; flex: 1; min-height: 0; display: flex; }
+.tb-coach-middle::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 34px; background: linear-gradient(transparent, var(--porcelain) 88%); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.tb-coach-middle.has-more::after { opacity: 1; }
+.tb-coach-more { font-size: inherit; font-weight: 600; cursor: pointer; background: none; border: 0; min-height: 30px; margin: 2px 0 -4px -8px; padding: 2px 8px; color: var(--enamel); text-decoration: underline; text-underline-offset: 3px; }
+.tb-coach-scroll { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 12px; }
+.tb-coach h3 { font-size: 16px; }
+.tb-coach-speech { padding: 9px 12px; border-radius: 12px; background: var(--zinc-100); border-left: 5px solid var(--enamel); line-height: 1.35; font-size: 15px; }
+.tb-coach-speech p { margin-top: 4px; }
+.tb-coach-speech .btn { margin-top: 8px; min-height: 34px; padding: 4px 12px; }
+.tb-coach-speech.is-hint { background: #E3F1EA; border-left-color: var(--rim-light); }
+.tb-coach-speech.is-great { background: #FFF3D2; border-left-color: var(--lamp-dark); }
+.tb-coach-speech.is-mistake { background: #FBE6E3; border-left-color: var(--awning); }
+.tb-coach-points { padding: 9px 12px 10px; border-top: 1px solid var(--zinc-200); }
+.tb-coach-goal { margin-top: 6px; font-size: 15px; line-height: 1.28; color: var(--text-soft); }
+.tb-coach-sides { display: flex; justify-content: space-between; gap: 8px; margin: 4px 0 1px; font-size: 15px; line-height: 1.25; font-stretch: 88%; }
+.tb-coach-sides span { display: grid; }
+.tb-coach-sides b { font-size: 20px; }
+.tb-coach-sides small { font-size: 15px; color: var(--text-soft); }
+.tb-coach-sides .is-defence { text-align: right; align-content: start; }
+.tb-coach-secret { padding: 8px 11px; border-radius: 10px; background: var(--zinc-100); font-size: 15px; line-height: 1.35; }
+.tb-coach ol, .tb-coach ul { list-style: none; padding: 0; }
+.tb-coach-mine ul { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.tb-coach-mine li { padding: 1px 10px; border-radius: 8px; background: var(--enamel-pale); font-size: 15px; font-weight: 650; }
+.tb-coach-trumps ol { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 6px 0 5px; }
+.tb-coach-trumps li { border-radius: 5px; text-align: center; font-size: 15px; font-weight: 650; line-height: 22px; background: var(--white); box-shadow: inset 0 0 0 1px var(--zinc); }
+.tb-coach-trumps li.is-mine { background: var(--enamel); color: var(--porcelain); box-shadow: none; }
+.tb-coach-trumps li.is-seen { background: var(--zinc-100); color: var(--zinc-600); box-shadow: none; text-decoration: line-through; font-weight: 500; }
+.tb-coach-left { font-size: 15px; color: var(--text-soft); }
+.tb-coach-ask { margin: 0 12px 11px; min-height: 40px; }
+.is-tight .tb-coach-face { width: 40px; height: 40px; }
+.is-tight .tb-coach-head { padding: 7px 10px; gap: 8px; }
+.is-tight .tb-coach-scroll { padding: 7px 10px; gap: 9px; }
+.is-tight .tb-coach-points h3, .is-tight .tb-coach-trumps h3 { display: none; }
+.is-tight .tb-coach-sides b { font-size: 17px; }
+.is-tight .tb-coach-sides { margin-top: 0; }
+.is-tight .tb-coach-sides span { display: block; }
+.is-tight .tb-coach-sides small { display: block; line-height: 1.1; }
+.is-tight .tb-coach-trumps li { line-height: 19px; }
+.is-tight .tb-coach-trumps ol { margin: 0 0 3px; }
+.is-tight .tb-coach-ask { margin: 0 10px 8px; min-height: 36px; }
+.is-tight .tb-coach-ask kbd { display: none; }
+.tb-coach-ask kbd { padding: 0 6px; border-radius: 4px; border: 1px solid rgba(244, 248, 250, .6); font: 600 15px/19px var(--font-body); }
+/* A small panel: what Pixel says takes the place of the permanent sentence. */
+.is-tight .tb-coach-points { padding: 6px 10px 7px; }
+.is-short .tb-coach.is-talking .tb-coach-head, .is-short .tb-coach.is-talking .tb-coach-goal { display: none; }
+.is-tight .tb-coach-points .tb-scale-track { height: 14px; }

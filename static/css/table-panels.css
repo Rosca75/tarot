@@ -1,0 +1,120 @@
+/* Panels of the game table: questions to the player, the 91 points, dialogs. */
+.tb-prompt { position: absolute; z-index: 5; left: 50%; bottom: 8px; translate: -50% 0; width: max-content; max-width: calc(100% - 16px); }
+.is-tight .tb-prompt[data-kind='bid'] { max-width: min(100% - 16px, max(556px, var(--zone-w) - 2 * var(--face) - 112px)); }
+.tb-ask { padding: 12px 18px 14px; border-radius: var(--radius-lg); background: var(--porcelain); color: var(--night); box-shadow: var(--shadow-2); text-align: center; border-top: 6px solid var(--enamel); }
+.tb-ask h2 { font-size: 21px; }
+.tb-ask-discard, .tb-ask-call { font-size: calc(16px * var(--ui, 1)); }
+.tb-ask-discard h2, .tb-ask-call h2 { font-size: 1.3em; }
+.tb-ask-discard .btn, .tb-ask-discard .toggle, .tb-ask-discard .tb-discard-total { font-size: 1em; }
+.tb-ask p { color: var(--text-soft); line-height: 1.35; }
+.tb-ask .is-suggested { box-shadow: 0 0 0 3px var(--rim-light), 0 0 0 6px var(--white), 0 0 22px 6px rgba(46, 138, 98, .6); }
+.tb-ask-actions { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+
+/* ---------- auction ---------- */
+.tb-targets { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 11px; }
+.tb-targets-text { text-align: right; line-height: 1.25; font-size: 15px; color: var(--text-soft); max-width: 30ch; }
+.tb-targets-list { display: flex; border-radius: 9px; overflow: hidden; background: var(--zinc-100); }
+.tb-targets-list li { display: flex; flex-direction: column; align-items: center; min-width: 66px; padding: 3px 9px; line-height: 1.2; }
+.tb-targets-list small { font-size: 15px; font-stretch: 80%; }
+.tb-targets-list b { font-size: 18px; }
+.tb-targets-list .is-now { background: var(--lamp); }
+.tb-bids { display: grid; grid-template-columns: repeat(5, minmax(0, 146px)); gap: 8px; }
+.tb-bid { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 3px; min-height: 92px; padding: 9px 7px 8px; border: 2px solid var(--enamel); border-radius: 11px; background: linear-gradient(var(--enamel-light), var(--enamel)); color: var(--porcelain); transition: transform .12s, filter .15s; }
+.tb-bid.is-pass { background: var(--white); color: var(--enamel); }
+.tb-bid:hover:not(:disabled) { transform: translateY(-3px); filter: brightness(1.08); }
+.tb-bid:active:not(:disabled) { transform: translateY(1px); }
+.tb-bid:disabled { border-color: transparent; background: var(--zinc-200); color: var(--zinc-800); }
+.tb-bid-name { font-size: 20px; font-weight: 750; font-stretch: 80%; line-height: 1.1; white-space: nowrap; }
+.tb-bid-hint { font-size: 15px; font-stretch: 84%; line-height: 1.2; }
+.tb-bid-times { position: absolute; right: -5px; top: -9px; padding: 0 8px; border-radius: 10px; background: var(--lamp); color: var(--night); font-weight: 750; font-size: 15px; line-height: 22px; }
+.tb-bid:disabled .tb-bid-times { background: var(--zinc); }
+.is-tight .tb-ask-bid { padding: 9px 12px 11px; }
+.is-tight .tb-targets { margin-bottom: 12px; }
+.is-tight .tb-targets-list li { min-width: 60px; padding: 1px 6px; }
+.is-narrow .tb-ask-bid { padding-inline: 9px; }
+.is-narrow .tb-targets-text { max-width: 25ch; }
+.is-narrow .tb-bids { gap: 6px; }
+.is-narrow .tb-bid { padding: 9px 3px 6px; }
+.is-narrow .tb-bid-name { font-size: 17px; font-stretch: 75%; }
+
+/* ---------- called king, discard, handful ---------- */
+.tb-call-cards { display: flex; justify-content: center; gap: 16px; margin-top: 16px; --card-w: calc(var(--trick-w) * .95); }
+.tb-call-card { position: relative; }
+.tb-call-card .card { --card-w: inherit; }
+.tb-call-own { position: absolute; left: 0; right: 0; bottom: 10px; width: fit-content; max-width: 100%; margin: 0 auto; padding: 1px 8px 2px; border-radius: 8px; background: var(--night); color: var(--porcelain); font-size: 15px; font-weight: 600; font-stretch: 82%; line-height: 1.25; text-align: center; pointer-events: none; }
+.tb-call-card.is-own .card-inner { filter: saturate(.55) brightness(.86); }
+.tb-slots { display: flex; justify-content: center; gap: 9px; margin: 11px 0; --card-w: calc(var(--trick-w) * .82); }
+.tb-slot { width: var(--card-w); height: calc(var(--card-w) * 1.8); border-radius: 7px; background: var(--zinc-100); box-shadow: inset 0 0 0 2px var(--zinc); }
+.tb-slot .card { --card-w: inherit; cursor: pointer; }
+.tb-slot .card:hover { --card-lift: .05; }
+.tb-discard-head { display: flex; align-items: baseline; justify-content: space-between; gap: 18px; }
+.tb-discard-foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+.tb-discard-foot .toggle { font-weight: 600; font-size: 15px; }
+.tb-discard-total { white-space: nowrap; font-weight: 600; font-size: 15px; }
+.tb-discard-go { min-width: 176px; }
+.tb-ask-discard h2 { white-space: nowrap; }
+.is-tight .tb-ask-discard { padding: 7px 14px 9px; }
+.is-tight .tb-ask-discard h2 { font-size: 18px; }
+.is-tight .tb-slots { margin: 6px 0; }
+.is-tight.is-narrow .tb-slots { --card-w: calc(var(--trick-w) * .66); } /* stays under the plates of the players */
+.tb-prompt[data-kind='play'] { bottom: 4px; }
+.tb-ask-handful { display: flex; align-items: center; gap: 18px; padding: 7px 14px 8px; text-align: left; }
+.tb-ask-handful h2 { font-size: 18px; }
+.tb-ask-handful p { font-size: 15px; max-width: 46ch; }
+.tb-ask-handful .segmented { flex: none; flex-wrap: nowrap; }
+.is-tight .tb-ask-handful p { display: none; }
+
+/* ---------- the 91 points ---------- */
+.tb-scale { position: relative; padding-top: 25px; }
+.tb-scale-track { position: relative; height: 18px; border-radius: 9px; overflow: hidden; background: var(--zinc-200); box-shadow: inset 0 1px 3px rgba(16, 26, 48, .35); }
+.tb-scale-attack, .tb-scale-defence { position: absolute; top: 0; bottom: 0; width: 0; transition: width calc(1.1s * var(--speed)) cubic-bezier(.2, .7, .2, 1); }
+.tb-scale-attack { left: 0; background: var(--lamp); box-shadow: 2px 0 0 var(--white); }
+.tb-scale-defence { right: 0; background: var(--enamel-light); }
+.tb-scale-flag { position: absolute; top: 0; bottom: -3px; width: 0; border-left: 3px solid var(--night); translate: -1.5px 0; }
+.tb-scale-need { position: absolute; left: 0; top: 0; translate: calc(-50% - 1px) 0; padding: 0 8px; border-radius: 6px; background: var(--night); color: var(--porcelain); font-size: 15px; font-weight: 700; line-height: 21px; }
+.is-reached .tb-scale-need { background: var(--rim); }
+
+/* ---------- dialogs ---------- */
+.dialog.tb-contract-dialog { width: min(520px, 100%); }
+.tb-contract-line { display: flex; justify-content: space-between; gap: 20px; padding: 4px 0; border-bottom: 1px solid var(--zinc-200); }
+.tb-contract-more h3 { margin: 14px 0 6px; font-size: 17px; }
+.tb-contract-more .tb-targets-list li { flex: 1; }
+.tb-contract-oudlers { display: flex; justify-content: center; gap: 22px; margin-top: 14px; --card-w: 74px; }
+.tb-contract-oudlers figure { width: 128px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; line-height: 1.2; font-size: 15px; font-weight: 600; }
+.tb-contract-oudlers .card { --card-w: inherit; }
+.tb-contract-oudlers .is-won .card::after { box-shadow: 0 0 0 4px var(--lamp); }
+.tb-contract-oudlers .is-lost .card { opacity: .55; }
+.tb-contract-oudlers .is-open { color: var(--text-soft); font-weight: 500; }
+.tb-contract-more ol { list-style: none; padding: 0; }
+.dialog.tb-pause-dialog { width: min(800px, 100%); }
+.tb-pause-dialog .dialog-body { margin: 0 -5px; } /* room for the focus rings, without a sideways scrollbar */
+.tb-pause { padding: 5px; display: grid; grid-template-columns: 230px 1fr; gap: 30px; }
+.tb-pause-main { display: flex; flex-direction: column; gap: 9px; }
+.tb-pause-main p { font-size: 15px; line-height: 1.35; margin-top: auto; }
+.tb-sets { display: flex; flex-direction: column; gap: 13px; }
+.tb-set { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.tb-set-name { font-weight: 650; }
+.tb-set-sound { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.dialog.tb-rules-dialog { width: min(1080px, 100%); height: 100%; padding: 16px 18px; gap: 12px; }
+.tb-rules-dialog .dialog-body { flex: 1; overflow: hidden; }
+.tb-rules { height: 100%; border-radius: var(--radius); }
+.tb-rules .x-head { display: none; }
+.tb-sheet { width: 100%; border-collapse: collapse; }
+.tb-sheet th, .tb-sheet td { padding: 6px 10px; border-bottom: 1px solid var(--zinc-200); text-align: right; }
+.tb-sheet tbody th, .tb-sheet tfoot th, .tb-sheet-deal { text-align: left; }
+.tb-sheet thead { position: sticky; top: 0; background: var(--porcelain); }
+.tb-sheet thead th span { display: block; }
+.tb-sheet-face { width: 38px; height: 38px; margin-left: auto; }
+.tb-sheet small { margin-left: 8px; font-weight: 500; font-size: 15px; }
+.tb-sheet small.is-made { color: var(--rim); }
+.tb-sheet small.is-lost { color: var(--awning-dark); }
+.tb-sheet td.is-taker, .tb-sheet-key { background: var(--lamp-light); }
+.tb-sheet-key { display: inline-block; width: 18px; height: 14px; border-radius: 3px; vertical-align: -1px; }
+.tb-sheet tfoot > tr > * { position: sticky; bottom: 0; background: var(--porcelain); border-top: 2px solid var(--night); font-weight: 750; font-size: 18px; }
+.tb-sheet-note { margin-top: 10px; font-size: 15px; }
+.dialog.tb-last-dialog { width: min(660px, 100%); }
+.tb-last { display: flex; justify-content: center; gap: 14px; padding: 14px 4px 4px; --card-w: 96px; }
+.tb-last .card { --card-w: inherit; }
+.tb-last figcaption { display: grid; margin-top: 8px; text-align: center; line-height: 1.2; max-width: 104px; }
+.tb-last small { font-size: 15px; color: var(--text-soft); }
+.tb-last .is-winner b { color: var(--rim); }
