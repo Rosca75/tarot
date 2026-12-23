@@ -56,7 +56,7 @@ func (d *Deal) BlockedReason() string                                       // t
 func (d *Deal) CollectTrick() (TrickResult, error)                          // trickDone → playing or scored
 func (d *Deal) Result() *Result
 func (d *Deal) Observe(seat int) Observation   // everything seat may legally know; no hidden card, ever
-// State, for internal/app only: Rules Players Dealer Cancelled PetitSecSeat AllPassed Over Bids Taker Contract CalledCard
+// State, for internal/game only: Rules Players Dealer Cancelled PetitSecSeat AllPassed Over Bids Taker Contract CalledCard
 // Partner (true one!) SidesKnown Hand(seat) DealtHand(seat) Dog DogShown DiscardPile DiscardedTrumps ChelemAnnounced
 // ShownPoignees CurrentTrick Tricks
 

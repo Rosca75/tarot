@@ -112,13 +112,10 @@ func TestEndlessReplaced(t *testing.T) {
 // TestUnwritableFolder: the game goes on without a word lost, says that nothing is
 // saved, and a match that was abandoned does not come back.
 func TestUnwritableFolder(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("the root user can always write")
-	}
 	dir := t.TempDir()
 	newSession(dir).NewGame(Config{Players: 4, Level: 1, Deals: 1, Seed: 5})
-	os.Chmod(dir, 0o500)
-	defer os.Chmod(dir, 0o700)
+	unlock := lockFolder(t, dir)
+	defer unlock()
 	s := newSession(dir)
 	if !s.HasSave() || !s.Abandon() || s.HasSave() || newSession(dir).HasSave() {
 		t.Fatal("the abandoned match is still offered")
@@ -132,7 +129,7 @@ func TestUnwritableFolder(t *testing.T) {
 	if s.Stats().Totals.Deals != 1 {
 		t.Fatal("the deal is not even counted in memory")
 	}
-	os.Chmod(dir, 0o700)
+	unlock()
 	s.NewGame(Config{Players: 4, Level: 1, Deals: 1, Seed: 6})
 	if !s.StorageOK() || newSession(dir).Stats().Totals.Deals != 1 {
 		t.Fatal("the statistics were not saved once the folder was writable again")
