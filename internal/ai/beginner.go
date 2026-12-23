@@ -21,13 +21,13 @@ func (b *beginner) Bid(o tarot.Observation) tarot.Bid {
 	oudlers := o.Hand.Intersect(tarot.SetOf(tarot.Petit, tarot.TwentyOne, tarot.Excuse)).Len()
 	count := float64(trumps-21/o.Players) + 1.5*float64(oudlers)
 	count += float64(o.Hand.Intersect(fourOf(tarot.King)).Len()) + 0.5*float64(o.Hand.Intersect(fourOf(tarot.Queen)).Len())
-	count += b.rng.NormFloat64() * 1.5
-	enough := [3]float64{4.2, 4.7, 3.8}[o.Players-3]
+	count += b.rng.NormFloat64()
+	enough := [3]float64{3.7, 4.5, 3.3}[o.Players-3]
 	bid := tarot.Pass
 	switch {
 	case count > enough+2.5:
 		bid = tarot.Garde
-	case count > enough:
+	case count+shyTable*float64(quiet(&o)) > enough:
 		bid = tarot.Petite
 	}
 	for _, e := range o.Bids {
@@ -37,6 +37,10 @@ func (b *beginner) Bid(o tarot.Observation) tarot.Bid {
 	}
 	return bid
 }
+
+// shyTable is how much bolder a beginner gets each time somebody passes before
+// them. It also keeps the game going: nobody likes a deal thrown away.
+const shyTable = 0.7
 
 // Call takes a king they do not have, any of them.
 func (b *beginner) Call(o tarot.Observation) tarot.Card {
@@ -94,7 +98,7 @@ func (b *beginner) Play(o tarot.Observation) (tarot.Card, tarot.Poignee) {
 	case t.led == tarot.ExcuseSuit:
 		return b.lead(&o, legal), handful
 	case legal.Contains(legal.OfSuit(tarot.Trumps)) && !legal.OfSuit(tarot.Trumps).IsEmpty():
-		return b.trump(legal, &t), handful
+		return b.trump(&o, legal, &t), handful
 	}
 	return b.follow(&o, legal, &t), handful
 }
@@ -117,8 +121,15 @@ func (b *beginner) lead(o *tarot.Observation, legal tarot.CardSet) tarot.Card {
 
 // trump plays any trump that will do; a beginner forgets that the Petit is
 // precious, but does not throw it under a higher trump if there is a choice.
-func (b *beginner) trump(legal tarot.CardSet, t *table) tarot.Card {
+// An opponent's Petit on the table wakes them up: they usually jump on it.
+func (b *beginner) trump(o *tarot.Observation, legal tarot.CardSet, t *table) tarot.Card {
 	trumps := legal.OfSuit(tarot.Trumps)
+	if t.petit >= 0 && (t.petit == o.Taker) != (o.Seat == o.Taker || o.IAmPartner) && trumps.Highest().Rank() > t.highest && b.chance(0.8) {
+		if len(o.Trick.Plays) == o.Players-1 {
+			return trumps.Lowest() // the last to play has already won
+		}
+		return trumps.Highest()
+	}
 	if trumps.Lowest().Rank() < t.highest && trumps.Len() > 1 {
 		trumps.Remove(tarot.Petit)
 	}

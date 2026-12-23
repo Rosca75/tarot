@@ -10,6 +10,7 @@ const SUITS = ['S', 'H', 'D', 'C'];
 
 // Corner letters of the courts; the texts card.index.11..14 give them in each language.
 let letters = ['V', 'C', 'D', 'R'];
+let excuseWord = 'Excuse';
 const drawings = new Map(); // what is asked for → SVG whose ids still carry the marker
 let copies = 0;
 
@@ -18,6 +19,12 @@ export function setIndexLetters(next) {
   if (!Array.isArray(next) || next.length !== 4) return;
   letters = next.map(String);
   drawings.clear();
+}
+
+/** The words printed on the cards, in the language of `t`: court letters and the Excuse. */
+export function syncCardWords(t) {
+  setIndexLetters([11, 12, 13, 14].map((rank) => t(`card.index.${rank}`))); // i18n: card.index.*
+  excuseWord = t('card.excuse').replace(/^\S+[\s’]/, ''); // without the article: "The Excuse"
 }
 
 /** "H12" → {suit:'H', rank:12, kind:'court'}; kinds: pip, court, trump, excuse. null if unknown. */
@@ -73,9 +80,9 @@ function stamped(key, draw) {
 /**
  * Complete <svg> of a card, ready for innerHTML.
  * title: accessible name (without it the drawing is hidden from screen readers).
- * label: word printed on the Excuse.
+ * label: word printed on the Excuse (by default the one set by syncCardWords).
  */
-export function cardSvg(id, { fourColours = false, title = '', label = 'Excuse' } = {}) {
+export function cardSvg(id, { fourColours = false, title = '', label = excuseWord } = {}) {
   const card = parseCard(id);
   if (!card) return cardBack({ title });
   return stamped([id, fourColours, title, label].join('|'), () => sheet(inside(card, fourColours, label), title));

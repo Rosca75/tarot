@@ -13,7 +13,7 @@
 .lmap-title p { max-width: 58ch; font-size: clamp(15px, 1.25vw, 18px); text-wrap: balance; }
 .lmap-side { justify-self: end; display: flex; align-items: center; gap: 14px; }
 .lmap-count { white-space: nowrap; font-weight: 650; }
-.lmap-go { flex: none; }
+.lmap-go { flex: none; min-width: var(--pw); } /* a percentage would not count in the column's width */
 .lmap-go .plaque-sub { font-size: 15px; }
 .lmap-space { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
 .lplan { position: relative; width: min(100cqw, 100cqh * 5 / 3); aspect-ratio: 5 / 3; container-type: inline-size; border-radius: 4px; box-shadow: 0 2px 3px rgba(16, 26, 48, .35), 0 16px 40px rgba(16, 26, 48, .4); }

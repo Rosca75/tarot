@@ -28,6 +28,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"io/fs"
 	"log"
@@ -35,6 +36,9 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
+	"github.com/wailsapp/wails/v2/pkg/options/windows"
+	wailsRuntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // assets embeds the entire static/ directory into the compiled binary.
@@ -43,6 +47,16 @@ import (
 //go:embed all:static
 var assets embed.FS
 
+// icon is the window and taskbar icon on Linux. On Windows the icon comes from
+// build/windows/icon.ico, which "wails build" links into the executable.
+//
+//go:embed build/appicon.png
+var icon []byte
+
+// instanceID names the lock that keeps a single copy of the game running: two
+// copies would overwrite each other's saved game and statistics.
+const instanceID = "com.github.rosca75.tarot"
+
 // main is the entry point. It creates the Wails application window and
 // registers the App struct so its methods are callable from JavaScript.
 func main() {
@@ -50,22 +64,14 @@ func main() {
 	// to the JS frontend as window.go.main.App.MethodName().
 	app := NewApp("")
 
-	// fs.Sub strips the "static/" prefix from the embedded filesystem.
-	// Without this, files would be served at /static/css/... instead of /css/...
-	// Wails looks for index.html at the root of the provided FS.
-	sub, err := fs.Sub(assets, "static")
-	if err != nil {
-		log.Fatalf("Failed to create sub-filesystem: %v", err)
-	}
-
 	// wails.Run() creates the window and starts the application event loop.
 	// This function blocks until the window is closed.
-	err = wails.Run(&options.App{
+	err := wails.Run(&options.App{
 		Title:     "Tarot",
-		Width:     1280,
-		Height:    900,
-		MinWidth:  900,
-		MinHeight: 600,
+		Width:     windowWidth,
+		Height:    windowHeight,
+		MinWidth:  minWindowWidth,
+		MinHeight: minWindowHeight,
 
 		// The window is painted with the night blue of the design (--night,
 		// #1B2A4A) until the page has loaded, to avoid a white flash.
@@ -75,12 +81,24 @@ func main() {
 		// After sub-FS stripping, static/index.html is served as the root page,
 		// static/css/base.css is at /css/base.css, etc.
 		AssetServer: &assetserver.Options{
-			Assets: sub,
+			Assets: frontend(),
 		},
 
 		// OnStartup is called after the window is created but before the page loads.
 		// We pass the Wails context to the App so it can call runtime APIs.
-		OnStartup: app.startup,
+		OnStartup: func(ctx context.Context) {
+			app.startup(ctx)
+			fitWindow(ctx)
+		},
+
+		// Starting the game a second time brings the running window forward.
+		SingleInstanceLock: &options.SingleInstanceLock{
+			UniqueId:               instanceID,
+			OnSecondInstanceLaunch: app.showWindow,
+		},
+
+		Linux:   linuxOptions(),
+		Windows: windowsOptions(),
 
 		// Bind registers *App so all its public methods appear as
 		// window.go.main.App.* in the JavaScript frontend.
@@ -90,4 +108,42 @@ func main() {
 	if err != nil {
 		log.Fatalf("Error starting application: %v", err)
 	}
+}
+
+// frontend returns the embedded files with the "static/" prefix removed:
+// without this they would be served at /static/css/... instead of /css/...,
+// and Wails looks for index.html at the root.
+func frontend() fs.FS {
+	sub, err := fs.Sub(assets, "static")
+	if err != nil {
+		log.Fatalf("Failed to create sub-filesystem: %v", err)
+	}
+	return sub
+}
+
+// windowsOptions switches zooming off: Ctrl+wheel or a pinch on the touchpad would
+// rescale the whole table, and no shortcut could undo it since Wails disables Ctrl+0.
+func windowsOptions() *windows.Options {
+	return &windows.Options{IsZoomControlEnabled: false, DisablePinchZoom: true}
+}
+
+// linuxOptions sets what only the Linux window needs.
+func linuxOptions() *linux.Options {
+	return &linux.Options{
+		Icon:        icon,
+		ProgramName: "tarot",
+		// "Never" is what Wails itself uses when no Linux options are given:
+		// GPU compositing in WebKitGTK crashes or shows a blank window with
+		// some drivers (wails issue 2977). The zero value would be "Always".
+		WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
+	}
+}
+
+// showWindow restores the window when the game is launched again.
+func (a *App) showWindow(options.SecondInstanceData) {
+	if a.ctx == nil { // the first window is not ready yet
+		return
+	}
+	wailsRuntime.WindowUnminimise(a.ctx)
+	wailsRuntime.Show(a.ctx)
 }

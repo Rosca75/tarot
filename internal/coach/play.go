@@ -2,6 +2,7 @@ package coach
 
 import (
 	"math"
+	"slices"
 
 	"tarot/internal/ai"
 	"tarot/internal/tarot"
@@ -32,7 +33,20 @@ func cardValue(options []ai.Option, c tarot.Card) float64 {
 func (s *study) hintPlay() Hint {
 	f := newFacts(s.o)
 	c, ideas := s.pickCard(f)
-	return Hint{Kind: kindPlay, Card: &c, Reasons: best(ideas, 3)}
+	return Hint{Kind: kindPlay, Card: &c, Reasons: best(withoutRules(ideas), 3)}
+}
+
+// rules recall what the player may do. The screen already shows it.
+var rules = map[string]bool{"mustFollow": true, "mustTrump": true, "mustGoOver": true, "freeDiscard": true, "onlyCard": true}
+
+// withoutRules forgets the reminders of the rules when there is something better to
+// say: repeated trick after trick, they would hide the real reason.
+func withoutRules(ideas []idea) []idea {
+	if !slices.ContainsFunc(ideas, func(i idea) bool { return !rules[i.Code] && (i.weight >= 1 || i.Code == "simulated") }) ||
+		slices.ContainsFunc(ideas, func(i idea) bool { return i.Code == "onlyCard" }) {
+		return ideas
+	}
+	return slices.DeleteFunc(slices.Clone(ideas), func(i idea) bool { return rules[i.Code] })
 }
 
 // pickCard chooses among the cards that are nearly as good as the best the one that
@@ -42,7 +56,7 @@ func (s *study) pickCard(f *facts) (tarot.Card, []idea) {
 		c := s.o.LegalCards.Lowest()
 		ideas := []idea{say("onlyCard", 1)}
 		for _, i := range f.pros(c) {
-			if i.Code == "mustFollow" || i.Code == "mustTrump" || i.Code == "cannotGoOver" {
+			if i.Code == "mustFollow" || i.Code == "mustTrump" {
 				ideas = append(ideas, idea{i.Reason, 2})
 			}
 		}
@@ -58,6 +72,9 @@ func (s *study) pickCard(f *facts) (tarot.Card, []idea) {
 	limit := tolerance
 	if worst >= faulty {
 		limit, top = max(limit, 3*worst), math.Inf(-1)
+	}
+	if f.reckless(choice) {
+		limit = math.Inf(1) // never the Petit where it can be taken, whatever the figures say
 	}
 	for _, option := range s.options {
 		gap := (reference - option.Value) / unit
@@ -95,12 +112,22 @@ func (s *study) humble(f *facts, c tarot.Card, ideas []idea) (tarot.Card, []idea
 	}
 }
 
+// reckless is true for the Petit played where an opponent may take it, although there
+// was another trump, or another card to lead, and enough tricks left to save it.
+func (f *facts) reckless(c tarot.Card) bool {
+	if c != tarot.Petit || f.left <= 2 || f.after(c) == ours {
+		return false
+	}
+	return f.led == tarot.ExcuseSuit && f.o.LegalCards.Minus(tarot.SetOf(tarot.Petit, tarot.Excuse)).Len() > 0 ||
+		f.o.LegalCards.OfSuit(tarot.Trumps).Len() > 1
+}
+
 // explain lists the ideas for a card, and admits it when there is no principle to
 // quote: the advice then comes from the simulations only.
 func (f *facts) explain(c tarot.Card) []idea {
 	ideas := f.pros(c)
 	for _, i := range ideas {
-		if i.weight >= 1 {
+		if i.weight >= 0.9 {
 			return ideas
 		}
 	}

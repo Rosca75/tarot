@@ -21,7 +21,7 @@ function example() {
   ];
   return [
     p(t('rules.score.example.story', params)),
-    cards(['T21', 'EX'], t('rules.score.example.oudlers')),
+    cards(['T1', 'T21'], t('rules.score.example.oudlers')),
     h('ol', { class: 'ref-steps' }, steps.map((s) => h('li', { class: 'num' }, s))),
   ];
 }

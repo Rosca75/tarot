@@ -87,6 +87,5 @@ export function mount(root, params = {}) {
   query = '';
   wanted = params.chapter || null;
   view.mount(root);
-  root.querySelector('.ref-page')?.setAttribute('tabindex', '0');
 }
 export const { unmount, onEscape } = view;

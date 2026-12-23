@@ -65,7 +65,7 @@ func (m *Match) viewDeal(v *View) {
 	}
 	m.viewHand(v, o)
 	m.viewSeats(v, o)
-	m.viewContract(v)
+	m.viewContract(v, o)
 	m.viewDog(v)
 	m.viewTrick(v)
 	m.viewChoices(v)
@@ -127,15 +127,36 @@ func role(seat int, d *tarot.Deal, o tarot.Observation) string {
 	return "unknown"
 }
 
-// viewContract describes the winning bid, once there is one.
-func (m *Match) viewContract(v *View) {
+// sidesKnown tells whether the human knows who plays with whom.
+func sidesKnown(d *tarot.Deal, o tarot.Observation) bool {
+	return d.SidesKnown() || o.IAmPartner || o.TakerAlone
+}
+
+// viewContract describes the winning bid, once there is one, and the oudlers
+// already won: every player at the table can count them.
+func (m *Match) viewContract(v *View, o tarot.Observation) {
 	d := m.deal
 	if d.Taker() < 0 {
 		return
 	}
-	v.Contract = &ContractView{Bid: d.Contract().String(), Taker: d.Taker(), Chelem: d.ChelemAnnounced()}
+	_, _, won := o.VisiblePoints()
+	v.Contract = &ContractView{
+		Bid: d.Contract().String(), Taker: d.Taker(), Chelem: d.ChelemAnnounced(),
+		Multiplier: d.Contract().Multiplier(), Won: won.Display(), Lost: []tarot.Card{}, Target: tarot.Target(won.Len()),
+	}
 	if c := d.CalledCard(); c != tarot.NoCard {
 		v.Contract.Called = ptr(c)
+	}
+	if sidesKnown(d, o) {
+		var gone tarot.CardSet // the oudlers of the finished tricks
+		for _, t := range o.Tricks {
+			for _, p := range t.Plays {
+				if p.Card.IsOudler() {
+					gone.Add(p.Card)
+				}
+			}
+		}
+		v.Contract.Lost = gone.Minus(won).Display()
 	}
 }
 
@@ -202,7 +223,7 @@ func (m *Match) viewCoach(o tarot.Observation) *CoachView {
 	if d.Taker() < 0 {
 		return nil
 	}
-	c := &CoachView{SidesKnown: d.SidesKnown() || o.IAmPartner || o.TakerAlone}
+	c := &CoachView{SidesKnown: sidesKnown(d, o)}
 	seen := o.Played().Union(o.DiscardedTrumps).OfSuit(tarot.Trumps)
 	c.TrumpsSeen = seen.Display()
 	if c.SidesKnown {

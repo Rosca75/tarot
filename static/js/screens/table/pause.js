@@ -42,14 +42,15 @@ export async function showRules() {
   }
 }
 
-/** view(): the current view; actions: {leave(), finish()}. */
+/** view(): the current view; actions: {leave(), finish(), over(), closed()}. */
 export function openPause(view, actions) {
   let dialog = null;
   const go = (fn) => () => { play('select'); fn(); };
   const finish = async () => {
     if (await confirm({ title: t('table.finish.title'), message: t('table.finish.text'), confirmLabel: t('table.finish.confirm') })) { dialog.close(); actions.finish(); }
   };
-  const endless = !view().config.deals && view().history.length > 0;
+  const over = actions.over(); // nothing is saved any more: neither the button nor the promise
+  const endless = !over && !view().config.deals && view().history.length > 0;
   const button = (label, onClick, variant = 'secondary') => h('button', { type: 'button', class: ['btn', `btn-${variant}`], onClick: go(onClick) }, label);
   const content = h('div', { class: 'tb-pause' },
     h('div', { class: 'tb-pause-main' },
@@ -58,8 +59,8 @@ export function openPause(view, actions) {
       button(t('common.rules'), showRules),
       endless ? button(t('table.finish'), finish) : null,
       button(t('table.pause.leave'), () => { dialog.close(); actions.leave(); }),
-      h('p', { class: 'tb-soft' }, t('table.pause.saved'))),
+      over ? null : h('p', { class: 'tb-soft' }, t(state.storageOk ? 'table.pause.saved' : 'error.notSaved'))),
     settings(() => { dialog.close(); openPause(view, actions); }));
-  dialog = openDialog({ title: t('table.pause.title'), content, className: 'tb-pause-dialog' });
+  dialog = openDialog({ title: t('table.pause.title'), content, className: 'tb-pause-dialog', onClose: actions.closed });
   return dialog;
 }

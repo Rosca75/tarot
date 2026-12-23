@@ -1,17 +1,16 @@
 // New game: who plays, how strong, how many deals. The picture on the left follows each choice.
 import { h, createCleanup } from '../../ui/dom.js';
 import { plaque } from '../../ui/plaque.js';
-import { openDialog } from '../../ui/dialog.js';
 import { t, onLanguageChange } from '../../i18n/index.js';
-import { state, saveSettings } from '../../state.js';
+import { state, saveSettings, NAME_MAX } from '../../state.js';
 import { navigate } from '../../app.js';
 import { play } from '../../fx/sound.js';
 import { animate } from '../../fx/anim.js';
 import { cupSvg } from './cups.js';
 import { createTablePicture } from './table-picture.js';
+import { askReplace } from './replace.js';
 
 export const DEALS = [5, 10, 20, 0];
-const NAME_MAX = 24; // same limit as internal/store
 
 let cleanup = null;
 
@@ -74,22 +73,8 @@ function form(config, changed) {
   return [players, level, deals, coach];
 }
 
-/** Asks what to do with the game in progress. Resolves 'new', 'resume' or undefined. */
-function askReplace() {
-  return openDialog({
-    title: t('setup.replace.title'),
-    className: 'su-replace',
-    content: h('p', null, t('setup.replace.text')),
-    actions: [
-      { label: t('common.cancel'), variant: 'ghost' },
-      { label: t('setup.replace.resume'), value: 'resume', variant: 'secondary', autofocus: true },
-      { label: t('setup.replace.new'), value: 'new', variant: 'danger' },
-    ],
-  }).result;
-}
-
 async function start(config, name) {
-  const answer = state.hasSave ? await askReplace() : 'new';
+  const answer = await askReplace();
   if (!answer) return;
   await saveSettings({ playerName: name.trim(), lastConfig: { ...config } });
   if (answer === 'resume') navigate('table', { resume: true });

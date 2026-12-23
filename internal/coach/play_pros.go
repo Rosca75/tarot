@@ -124,11 +124,15 @@ func (f *facts) sureWinner(c tarot.Card, higher bool) tarot.Card {
 func (f *facts) openPros(c tarot.Card) (list []idea) {
 	if !c.IsTrump() {
 		if above(c, f.out).IsEmpty() {
-			list = append(list, say("masterSuit", 2, "suit", c.Suit()))
+			return append(list, say("masterSuit", 2, "suit", c.Suit()))
 		}
-		return list
+		return append(list, f.waiting(c)...)
+	}
+	if c == tarot.Petit {
+		return f.lastChance()
 	}
 	over := f.o.LegalCards.OfSuit(tarot.Trumps)
+	over.Remove(tarot.Petit) // too precious to be called a small trump
 	if over.Lowest() == c && over.Highest() != c {
 		list = append(list, say("cheapRuff", 1.2, "best", over.Highest()))
 	}
@@ -172,15 +176,27 @@ func (f *facts) givingPros(c tarot.Card) (list []idea) {
 		}
 		if c.Value() == 1 && dearer {
 			list = append(list, say("giveLittle", 2, "player", f.holder))
+		} else if c.Value() == 1 && !cheaper && !c.IsTrump() && c == f.o.LegalCards.OfSuit(c.Suit()).Lowest() {
+			list = append(list, say("nothingToGive", 1.5))
 		} else if c.Value() > 1 && !cheaper && !f.o.LegalCards.Has(tarot.Excuse) {
 			list = append(list, say("cheapestLoss", 1.6, "player", f.holder))
 		}
-	case holder == foe && f.helper() >= 0 && (c.Value() == 1 || good(c)):
+	case holder == foe && f.helper() >= 0 && c.Value() == 1:
 		list = append(list, say("letPartner", 1.4, "player", f.helper()))
-	case c.Value() == 1 && !f.canLead():
+	case c.Value() == 1 && !c.IsTrump() && !f.canLead(): // for trumps, see cannotGoOver
 		list = append(list, say("cannotBeat", 1.3, "card", f.best))
+	default:
+		list = append(list, f.waiting(c)...)
 	}
 	return list
+}
+
+// waiting is about a worthless card in a trick that is not decided.
+func (f *facts) waiting(c tarot.Card) []idea {
+	if c.Value() > 1 || c.IsTrump() || f.after(c) != open {
+		return nil
+	}
+	return []idea{say("riskLittle", 1.1)}
 }
 
 // canLead is true if one of the legal cards would take the lead of the trick.

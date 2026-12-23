@@ -81,6 +81,9 @@ func (f *facts) suitPlan(c tarot.Card) idea {
 func (f *facts) leadTrump(c tarot.Card) (list []idea) {
 	out := f.trumpsOut()
 	sure := f.after(c) == ours
+	if c == tarot.Petit && !sure {
+		return f.lastChance() // the weakest trump draws nothing
+	}
 	if !f.defender() {
 		if sure && c != tarot.Petit && f.petitAtRisk() {
 			list = append(list, say("huntPetit", 2.6))
@@ -104,6 +107,15 @@ func (f *facts) leadTrump(c tarot.Card) (list []idea) {
 		list = append(list, say("keepPetit", 1.1))
 	}
 	return list
+}
+
+// lastChance is the only thing to say for a Petit that may be taken: at the very end,
+// keeping it is no safer.
+func (f *facts) lastChance() []idea {
+	if f.left <= 3 {
+		return []idea{say("petitChance", 1.5)}
+	}
+	return nil
 }
 
 // petitAtRisk is true if an opponent, or somebody who may be one, can still hold the

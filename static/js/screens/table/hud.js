@@ -3,7 +3,8 @@
 import { h } from '../../ui/dom.js';
 import { t } from '../../i18n/index.js';
 import { play } from '../../fx/sound.js';
-import { cardEl, nameOf, seatName } from './cards.js';
+import { animate } from '../../fx/anim.js';
+import { createPlate } from './contract.js';
 import { statusText } from './status.js';
 
 const ICONS = {
@@ -22,28 +23,16 @@ function tool(name, text, onClick, extra = {}) {
 
 export function createHud(actions) {
   const deal = h('span', { class: 'tb-deal num' });
-  const contract = h('div', { class: 'tb-contract', hidden: true });
+  const plate = createPlate(actions.contract);
   const coach = tool('coach', t('character.mouse.name'), actions.toggleCoach, { 'aria-pressed': 'true' });
   const el = h('header', { class: 'tb-bar' },
-    h('div', { class: 'tb-bar-left' }, tool('menu', t('table.menu'), actions.menu, { 'aria-keyshortcuts': 'Escape' }), deal, contract),
+    h('div', { class: 'tb-bar-left' }, tool('menu', t('table.menu'), actions.menu, { 'aria-keyshortcuts': 'Escape' }), deal, plate.el),
     h('div', { class: 'tb-bar-right' }, tool('scores', t('table.scores'), actions.scores), coach));
-
-  function drawContract(view) {
-    const c = view.contract;
-    contract.hidden = !c;
-    if (!c) return;
-    contract.replaceChildren(...[
-      h('b', null, t(`bid.${c.bid}`)),
-      h('span', { class: 'tb-contract-who' }, seatName(view, c.taker)),
-      c.called && h('span', { class: 'tb-contract-call', title: t('table.called', { card: nameOf(c.called) }) }, '+', cardEl(c.called)),
-      c.chelem && h('span', { class: 'tb-contract-slam' }, t('term.slam')),
-    ].filter(Boolean));
-  }
 
   function render(view, coachOpen) {
     const n = Math.max(view.dealNumber, 1);
     deal.textContent = view.config.deals ? t('table.deal.of', { n, total: view.config.deals }) : t('table.deal.n', { n });
-    drawContract(view);
+    plate.render(view);
     coach.hidden = !view.config.coach;
     coach.setAttribute('aria-pressed', String(coachOpen));
   }
@@ -52,13 +41,35 @@ export function createHud(actions) {
 
 export function createStrip(me, actions) {
   const status = h('p', { class: 'tb-status', role: 'status' });
+  let refused = 0; // timer of the refusal shown in place of the status
+  let usual = '';
   const last = tool('last', t('table.lastTrick'), actions.lastTrick);
   const hint = tool('hint', t('common.hint'), actions.hint, { 'aria-keyshortcuts': 'h' });
   const el = h('div', { class: 'tb-strip' }, me.el, status, h('div', { class: 'tb-strip-tools' }, hint, last));
 
+  function calm() {
+    if (!refused) return;
+    clearTimeout(refused);
+    refused = 0;
+    status.classList.remove('is-refusal', 'tb-reason');
+    status.textContent = usual;
+  }
+
+  /** The move is not allowed: the line that says what to do turns red and says why. */
+  function refuse(text) {
+    calm();
+    status.textContent = text;
+    status.hidden = false;
+    status.classList.add('is-refusal', 'tb-reason');
+    animate(status, [0, -7, 7, -5, 4, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 360, easing: 'ease-out' });
+    refused = setTimeout(calm, 3600);
+  }
+
   function render(view, coachOpen) {
     const mine = !['none', 'nextDeal', 'gameOver'].includes(view.awaiting);
     const text = statusText(view);
+    calm();
+    usual = text;
     if (status.textContent !== text) status.textContent = text;
     status.hidden = !text;
     status.classList.toggle('is-mine', mine);
@@ -66,5 +77,5 @@ export function createStrip(me, actions) {
     hint.hidden = !view.config.coach || coachOpen;
     hint.disabled = !mine;
   }
-  return { el, render, quiet: () => { status.hidden = true; hint.disabled = true; } };
+  return { el, render, refuse, calm, quiet: () => { calm(); status.hidden = true; hint.disabled = true; } };
 }

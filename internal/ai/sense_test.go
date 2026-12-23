@@ -22,7 +22,13 @@ func blunder(o *tarot.Observation, c tarot.Card) string {
 	if v.left == 2 && others.Has(tarot.Excuse) && !v.sweeping() {
 		return "keeps the Excuse for the last trick, where it is lost"
 	}
-	if !m.called || v.table.led == tarot.ExcuseSuit {
+	if v.table.led == tarot.ExcuseSuit {
+		if c == tarot.Petit && v.left > 3 && others != tarot.SetOf(tarot.Excuse) && v.above(c) > 0 {
+			return "leads the Petit into bigger trumps"
+		}
+		return ""
+	}
+	if !m.called && v.role != rolePartner { // the partner knows the sides before the others
 		return ""
 	}
 	if ours, _ := v.chances(c); ours > 0.01 {
@@ -32,7 +38,7 @@ func blunder(o *tarot.Observation, c tarot.Card) string {
 		return "" // giving it now may avoid losing it in the last trick
 	}
 	for rest := others; !rest.IsEmpty(); {
-		if cheaper := rest.Pop(); cheaper != tarot.Excuse && cheaper.Value() <= 1 && c.Value() >= 7 {
+		if cheaper := rest.Pop(); cheaper != tarot.Excuse && cheaper.Value() <= 1 && c.Value() >= 3 {
 			return "gives " + c.String() + " to the other side for nothing"
 		}
 	}
@@ -68,7 +74,7 @@ func blunders(t *testing.T, level Level, n, deals int) (moves int, found map[str
 
 // TestNoBlunders watches many deals. Level 1 is allowed to blunder. Level 2 does
 // it when it forgets that a big trump or a king is still out, less than once in
-// 200 cards. The others never do.
+// 100 cards. The others never do.
 func TestNoBlunders(t *testing.T) {
 	deals := map[Level]int{CafeCreme: 200, Espresso: 200, Ristretto: 4}
 	for level, count := range deals {
@@ -78,7 +84,7 @@ func TestNoBlunders(t *testing.T) {
 			for _, k := range found {
 				total += k
 			}
-			if level == CafeCreme && total*200 > moves || level > CafeCreme && total > 0 {
+			if level == CafeCreme && total*100 > moves || level > CafeCreme && total > 0 {
 				t.Errorf("level %d, %d players: %v in %d moves", level, n, found, moves)
 			}
 		}

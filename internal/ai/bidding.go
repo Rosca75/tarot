@@ -21,7 +21,17 @@ type ladder [5]float64
 // usual gives the ladders of an experienced player with 3, 4 and 5 players. They
 // are a little bolder than what would earn the most: like people, they came to
 // play, and win about two contracts out of three.
-var usual = [3]ladder{{0, -14, -8, 10, 20}, {0, -12, -4, 14, 20}, {0, -16, -9, 10, 18}}
+var usual = [3]ladder{{0, -14, -8, 10, 20}, {0, -12, -4, 14, 20}, {0, -16, -9, 20, 36}}
+
+// quiet counts the players who have spoken, if all of them passed.
+func quiet(o *tarot.Observation) int {
+	for _, e := range o.Bids {
+		if e.Bid != tarot.Pass {
+			return 0
+		}
+	}
+	return len(o.Bids)
+}
 
 // bidMargin predicts the margin of a hand for one bid.
 func bidMargin(hand tarot.CardSet, players int, b tarot.Bid) float64 {
@@ -43,6 +53,26 @@ func (l *ladder) bidFrom(hand tarot.CardSet, players int, above tarot.Bid, extra
 		}
 	}
 	return tarot.Pass
+}
+
+// gameLove is how many half-points of margin a player gives up on a Petite each
+// time somebody passes before them. It costs them a little, but fewer deals are
+// thrown away: at a table of four with a timid human, that was one in three.
+const gameLove = 2.5
+
+// choose is the bid of a player who has heard the others. extra is an error of
+// judgement, as in bidFrom.
+func (l *ladder) choose(o *tarot.Observation, extra float64) tarot.Bid {
+	above := tarot.Pass
+	for _, b := range o.Bids {
+		above = max(above, b.Bid)
+	}
+	bid := l.bidFrom(o.Hand, o.Players, above, extra)
+	nerve := gameLove * float64(quiet(o))
+	if bid == tarot.Pass && nerve > 0 && bidMargin(o.Hand, o.Players, tarot.Petite)+extra+nerve >= l[tarot.Petite] {
+		return tarot.Petite
+	}
+	return bid
 }
 
 // bidChance is the chance that a player with this hand makes this bid when the

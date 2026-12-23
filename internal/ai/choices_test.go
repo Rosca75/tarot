@@ -154,3 +154,20 @@ func checkOptions(t *testing.T, o *tarot.Observation, options []Option) {
 		}
 	}
 }
+
+// TestPanicReachesTheCaller: a bug in the simulations must be catchable by whoever
+// asked for them, whatever the number of goroutines.
+func TestPanicReachesTheCaller(t *testing.T) {
+	o := bidder(t, giant)
+	for _, workers := range []int{1, 4} {
+		caught := func() (p any) {
+			defer func() { p = recover() }()
+			budget := Budget{Workers: workers}
+			explore(newBelief(&o), 2, 0, 64, budget, tarot.NewRand(1), func(*world, *moods, int) (tarot.Sim, bool) { panic("bug") })
+			return nil
+		}()
+		if caught != "bug" {
+			t.Errorf("%d workers: caught %v", workers, caught)
+		}
+	}
+}

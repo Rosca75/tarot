@@ -10,12 +10,17 @@ export const PLACES = {
   5: ['me', 'right', 'top-right', 'top-left', 'left'],
 };
 
-/** Places of the cards of a trick, in card widths from the centre, with a slight tilt. */
+/**
+ * Places of the cards of a trick, in card widths from the centre, with a slight tilt. Neighbours
+ * are more than one width apart, so no card ever hides another. SPREAD is how far the outer
+ * cards may move towards their players when the window is wide.
+ */
 export const SPOTS = {
-  3: [[0, 0.62, -1], [1.08, -0.34, 3], [-1.08, -0.34, -3]],
-  4: [[0, 0.68, -1], [1.14, 0, 3], [0, -0.68, 1], [-1.14, 0, -3]],
-  5: [[0, 0.68, -1], [1.24, 0.12, 4], [0.62, -0.7, 2], [-0.62, -0.7, -2], [-1.24, 0.12, -4]],
+  3: [[0, 0.6, -1], [1.1, -0.36, 3], [-1.1, -0.36, -3]],
+  4: [[-0.54, 0.54, -1], [1.64, 0, 2], [0.54, -0.54, 1], [-1.64, 0, -2]],
+  5: [[0, 0.5, -1], [2.14, 0.2, 3], [1.07, -0.45, 2], [-1.07, -0.45, -2], [-2.14, 0.2, -3]],
 };
+const SPREAD = { 3: 1.7, 4: 1.95, 5: 2.45 };
 
 const BAR = 52;
 const STRIP = 44;
@@ -38,11 +43,17 @@ export function measure({ width, height, players, coach }) {
   const spots = SPOTS[players];
   const tall = 1.8 + Math.max(...spots.map((s) => s[1])) - Math.min(...spots.map((s) => s[1])) + 0.14;
   const wide = 1 + 2 * Math.max(...spots.map((s) => s[0]));
-  const trick = Math.floor(clamp(54, Math.min(room / tall, (zoneW - 2 * (face + 44)) / wide), hand * 0.96));
+  // Width kept for a side player. With five, their plates stand next to the outer cards, except in
+  // a tight window where they are higher (table.css).
+  const column = face + (players === 5 && !tight ? 84 : 58);
+  const trick = Math.floor(clamp(54, Math.min(room / tall, (zoneW - 2 * column) / wide), hand * clamp(0.96, zoneW / 1500, 1.15)));
+  const outer = Math.max(...spots.map((s) => s[0]));
+  const reach = (zoneW / 2 - face - 90 - trick / 2) / trick; // how far an outer card can go, in widths
+  const spread = Math.round(clamp(1, Math.min(reach, SPREAD[players]) / outer, 2) * 100) / 100;
   const top = Math.max(...spots.map((s) => -s[1]));
   const bottom = Math.max(...spots.map((s) => s[1]));
   return {
-    tight, side, hand, handHeight, zoneW, zoneH, face, topH, trick, bar, strip, ui,
+    tight, short: height < 850, side, hand, handHeight, zoneW, zoneH, face, topH, trick, spread, bar, strip, ui,
     centreY: Math.round(topH + room / 2 + ((top - bottom) * trick) / 2 + 4),
   };
 }
@@ -56,7 +67,9 @@ export function applyMeasure(root, m) {
   };
   for (const [name, value] of Object.entries(px)) root.style.setProperty(name, `${value}px`);
   root.style.setProperty('--ui', String(m.ui));
+  root.style.setProperty('--spread', String(m.spread));
   root.classList.toggle('is-tight', m.tight);
+  root.classList.toggle('is-short', m.short); // the coach's panel has no room for everything at once
   root.classList.toggle('is-narrow', m.zoneW < 820);
 }
 

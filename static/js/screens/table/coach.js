@@ -1,65 +1,30 @@
 // Coach mode: Pixel in a side panel. What is going on, a hint on request, a word after a
 // mistake or a fine move, the points of each side and the trumps already played.
 import { h } from '../../ui/dom.js';
-import { t, tn, formatHalf } from '../../i18n/index.js';
+import { t } from '../../i18n/index.js';
 import { characterSvg } from '../../characters/index.js';
 import { animate } from '../../fx/anim.js';
-import { isOudler, isTrump, rankOf } from './cards.js';
-import { actionText, reasonTexts } from './advice.js';
-import { createScale } from './scale.js';
+import { actionText, feedbackLines, phaseText, reasonTexts } from './advice.js';
+import { handFacts, pointsBoard, trumpBoard } from './coach-boards.js';
 
-/** Which explanation fits the moment. i18n: see table.coach.phase.* */
-function phaseKey(view) {
-  if (view.phase === 'playing' || view.phase === 'trickDone') {
-    if (view.taker === 0) return 'attack';
-    if (view.iAmPartner) return 'partner';
-    return 'defence';
-  }
-  if (view.phase === 'discarding') return view.taker === 0 ? 'discard' : 'dog';
-  if (view.phase === 'announcing') return 'slam';
-  return { bidding: 'bid', calling: 'call', scored: 'scored', matchOver: 'scored', cancelled: 'redeal' }[view.phase] || 'deal';
-}
-
-function trumpBoard() {
-  const cells = Array.from({ length: 21 }, (_, i) => h('li', { class: 'num' }, String(i + 1)));
-  const left = h('p', { class: 'tb-coach-left' });
-  const el = h('section', { class: 'tb-coach-trumps' }, h('h3', null, t('table.coach.trumps')), h('ol', null, cells), left);
-  return {
-    el,
-    render(view) {
-      const seen = new Set((view.coach?.trumpsSeen || []).map(rankOf));
-      const mine = new Set(view.hand.filter(isTrump).map(rankOf));
-      cells.forEach((c, i) => {
-        const state = mine.has(i + 1) ? 'mine' : seen.has(i + 1) ? 'seen' : 'out';
-        c.className = `num is-${state}`;
-        c.title = t(`table.coach.trump.${state}`); // i18n: table.coach.trump.*
-      });
-      left.textContent = tn('table.coach.left', 21 - new Set([...seen, ...mine]).size);
-    },
-  };
-}
-
-/** What matters in the hand before play starts: oudlers, trumps and kings. */
-function handFacts(view) {
-  const kings = view.hand.filter((c) => !isTrump(c) && rankOf(c) === 14).length;
-  return [tn('table.oudlers', view.hand.filter(isOudler).length), tn('table.coach.count.trumps', view.hand.filter(isTrump).length), kings ? tn('table.coach.count.kings', kings) : ''].filter(Boolean);
-}
+const BEFORE = ['bidding', 'calling', 'discarding', 'announcing'];
 
 export function createCoach({ hint, place }) {
   const face = h('div', { class: 'tb-coach-face' });
   const phase = h('p', { class: 'tb-coach-phase' });
   const speech = h('div', { class: 'tb-coach-speech', 'aria-live': 'polite', hidden: true });
   const ask = h('button', { type: 'button', class: 'btn btn-primary tb-coach-ask', 'aria-keyshortcuts': 'h', onClick: hint }, t('table.coach.ask'), h('kbd', null, 'H'));
-  const scale = createScale();
-  const sides = h('div', { class: 'tb-coach-sides' });
-  const points = h('section', { class: 'tb-coach-points' }, h('h3', null, t('table.coach.points')), sides, scale.el);
+  const points = pointsBoard();
   const secret = h('p', { class: 'tb-coach-secret' }, t('table.coach.secret'));
   const facts = h('ul', null);
   const mine = h('section', { class: 'tb-coach-mine' }, h('h3', null, t('table.coach.mine')), facts);
   const trumps = trumpBoard();
+  const scroll = h('div', { class: 'tb-coach-scroll' }, speech, mine, secret, trumps.el);
   const el = h('aside', { class: 'tb-coach', 'aria-label': t('character.mouse.name') },
-    h('div', { class: 'tb-coach-head' }, face, phase), h('div', { class: 'tb-coach-scroll' }, speech, mine, points, secret, trumps.el), ask);
+    h('div', { class: 'tb-coach-head' }, face, phase), h('div', { class: 'tb-coach-middle' }, scroll), points.el, ask);
   let mood = '';
+  let last = null;  // what is being said, to say it again in another language
+  let worst = null; // costliest card of the deal, for the result: { trick, best, points }
 
   function setMood(next) {
     if (next === mood) return;
@@ -67,57 +32,98 @@ export function createCoach({ hint, place }) {
     face.innerHTML = characterSvg('mouse', next);
   }
 
-  function talk(tone, title, lines, extra) {
+  /** A shadow at the bottom of the scrolling part while there is more to read. */
+  const more = () => scroll.parentElement.classList.toggle('has-more', scroll.scrollTop + scroll.clientHeight < scroll.scrollHeight - 6);
+  scroll.addEventListener('scroll', more, { passive: true });
+
+  function unfold(button, rest) {
+    button.remove();
+    for (const p of rest) p.hidden = false;
+    rest[0].tabIndex = -1; // the keyboard goes on from here
+    rest[0].focus({ preventScroll: true });
+    more();
+  }
+
+  /** The first `keep` lines, and the others behind a button when they would fill the panel. */
+  function fold(keep) {
+    const rest = [...speech.querySelectorAll('p')].slice(keep);
+    if (!rest.length || !scroll.clientHeight || speech.offsetHeight < scroll.clientHeight * 0.75) return;
+    const open = h('button', { type: 'button', class: 'tb-coach-more', onClick: () => unfold(open, rest) }, t('table.coach.more'));
+    for (const p of rest) p.hidden = true;
+    rest[0].before(open);
+  }
+
+  function talk(tone, title, lines, { extra, keep = 1 } = {}) {
     speech.className = `tb-coach-speech is-${tone}`;
-    speech.replaceChildren(h('b', null, title), ...lines.map((l) => h('p', null, l)), ...(extra ? [extra] : []));
+    speech.replaceChildren(h('b', null, title), ...(extra ? [extra] : []), ...lines.map((l) => h('p', null, l)));
     speech.hidden = false;
-    speech.parentElement.scrollTop = 0;
+    el.classList.add('is-talking');
+    fold(keep);
+    scroll.scrollTop = 0;
+    more();
     animate(speech, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 200);
   }
-  const hush = () => { speech.hidden = true; };
+
+  function hush() {
+    last = null;
+    speech.hidden = true;
+    el.classList.remove('is-talking');
+  }
 
   function render(view, active) {
-    phase.textContent = t(`table.coach.phase.${phaseKey(view)}`); // i18n: table.coach.phase.*
+    phase.textContent = phaseText(view);
     ask.disabled = !active;
     if (!mood) setMood('idle');
-    const c = view.coach;
-    const before = ['bidding', 'calling', 'discarding', 'dogReveal', 'announcing'].includes(view.phase);
-    const playing = c && !before;
+    const before = BEFORE.includes(view.phase);
+    const playing = view.coach && !before;
+    if (before && view.phase === 'bidding') worst = null;
     mine.hidden = !before;
     if (before) facts.replaceChildren(...handFacts(view).map((text) => h('li', null, text)));
-    points.hidden = !playing || !c.sidesKnown;
-    secret.hidden = !playing || c.sidesKnown;
+    points.el.hidden = !playing || !view.coach.sidesKnown;
+    secret.hidden = !playing || view.coach.sidesKnown;
     trumps.el.hidden = !playing && !before;
     if (!trumps.el.hidden) trumps.render(view);
-    if (points.hidden) return;
-    scale.set({ attackPoints: c.attackPoints, defencePoints: c.defencePoints, target: c.target });
-    sides.replaceChildren(
-      h('span', { class: 'is-attack' }, t('table.attack'), ' ', h('b', { class: 'num' }, formatHalf(c.attackPoints)), h('small', null, tn('table.oudlers', c.attackOudlers))),
-      h('span', { class: 'is-defence' }, t('table.defence'), ' ', h('b', { class: 'num' }, formatHalf(c.defencePoints))));
+    if (!points.el.hidden) points.render(view);
+    more();
   }
 
   function showHint(answer, view) {
+    last = { show: 'hint', answer, view };
     setMood('happy');
-    const text = actionText(answer);
-    const lines = reasonTexts(answer.reasons, view);
-    const button = answer.kind === 'discard' ? h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => place(answer) }, t('table.coach.place')) : null;
-    talk('hint', text || t('table.coach.noHint'), lines, button);
+    const extra = answer.kind === 'discard' ? h('button', { type: 'button', class: 'btn btn-secondary', onClick: () => place(answer) }, t('table.coach.place')) : null;
+    talk('hint', actionText(answer) || t('table.coach.noHint'), reasonTexts(answer.reasons, view), { extra });
   }
 
-  /** After an action: mistakes and fine moves are commented, the rest only gets a nod. */
-  function showFeedback(f, view) {
-    if (!f) { hush(); return; }
+  /**
+   * After an action: mistakes and fine moves are commented, the rest only gets a nod. Praise is
+   * for what the player found alone: following the advice (advised) gets a smile, no more.
+   */
+  function showFeedback(f, view, { advised = false } = {}) {
+    if (!f || advised) { hush(); setMood(advised ? 'happy' : 'idle'); return; }
     if (f.verdict === 'mistake') {
       setMood('thinking');
-      const better = actionText(f.best);
-      talk('mistake', better ? t('table.coach.better', { action: better }) : t('table.coach.mistake'), reasonTexts(f.reasons, view));
+      const cost = f.reasons.find((r) => r.code === 'cost')?.params.points || 0;
+      if (f.kind === 'play' && cost > (worst?.points || 0)) worst = { trick: view.trick.number, best: f.best, points: cost };
+      talk('mistake', t('table.coach.mistake'), feedbackLines(f, view), { keep: 2 });
+    } else if (f.verdict === 'great') {
+      setMood('happy');
+      talk('great', t('table.coach.great'), reasonTexts(f.reasons, view));
+    } else {
+      setMood('idle');
+      hush();
       return;
     }
-    setMood(f.verdict === 'great' ? 'happy' : 'idle');
-    const lines = f.verdict === 'great' ? reasonTexts(f.reasons, view) : [];
-    if (f.verdict === 'great') talk('great', t('table.coach.great'), lines);
-    else hush();
+    last = { show: 'feedback', answer: f, view };
   }
 
-  return { el, render, showHint, showFeedback, hush, setMood };
+  return {
+    el, render, showHint, showFeedback, hush, setMood,
+    wait: () => { ask.disabled = true; }, // the action is sent: nothing to ask until the next render
+    worst: () => worst,
+    memory: () => ({ last, worst }),
+    recall(kept) {
+      if (kept.last) (kept.last.show === 'hint' ? showHint : showFeedback)(kept.last.answer, kept.last.view);
+      worst = kept.worst;
+    },
+  };
 }

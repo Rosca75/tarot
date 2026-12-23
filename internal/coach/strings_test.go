@@ -97,8 +97,7 @@ func TestEveryReasonHasItsTexts(t *testing.T) {
 				t.Errorf("%s: %s is never used", language, key)
 			}
 		}
-		for _, key := range []string{"verdict.great", "verdict.ok", "verdict.mistake", "phase.bidding.bid", "phase.calling.call",
-			"phase.discarding.discard", "phase.announcing.announce", "phase.playing.lead", "phase.playing.follow"} {
+		for _, key := range []string{"phase.bidding.bid", "phase.calling.call", "phase.discarding.discard", "phase.announcing.announce", "phase.playing.lead", "phase.playing.follow"} {
 			if list["coach."+key] == "" {
 				t.Errorf("%s: no text for coach.%s", language, key)
 			}

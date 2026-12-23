@@ -1,18 +1,18 @@
 // The discard: cards clicked in the hand go to the empty places, a click there takes them back.
 import { h } from '../../ui/dom.js';
 import { t, tn, formatHalf } from '../../i18n/index.js';
-import { flyFrom } from '../../fx/anim.js';
+import { animate, flyFrom } from '../../fx/anim.js';
 import { play } from '../../fx/sound.js';
 import { cardEl, halfPoints, isOudler, isTrump, nameOf, rankOf } from './cards.js';
 
-/** Which sentence explains that a card cannot be put aside. Go has already decided it. */
+/** Why a card cannot be put aside, in one short sentence. Go has already decided it. */
 function whyNot(id) {
-  if (isOudler(id)) return 'cannotDiscardOudler';
-  if (isTrump(id)) return 'trumpDiscardNotNeeded';
-  return rankOf(id) === 14 ? 'cannotDiscardKing' : 'badDiscardCount';
+  if (isOudler(id)) return t('table.refuse.oudler');
+  if (isTrump(id)) return t('table.refuse.discardTrump');
+  return rankOf(id) === 14 ? t('table.refuse.king') : t('error.badDiscardCount');
 }
 
-export function createDiscard(view, { act, hand, redraw }) {
+export function createDiscard(view, { act, hand, redraw, refuse }) {
   const { count, allowed } = view.discard;
   const free = new Set(allowed);
   let picks = [];
@@ -47,8 +47,12 @@ export function createDiscard(view, { act, hand, redraw }) {
 
   /** A click on a card of the hand. */
   function pick(id) {
-    if (!free.has(id)) { play('error'); hand.refuse(id, t(`error.${whyNot(id)}`)); return; } // i18n: error.*
-    if (picks.length >= count) { play('error'); hand.refuse(id, t('table.discard.full')); return; }
+    if (!free.has(id)) { refuse(id, whyNot(id)); return; }
+    if (picks.length >= count) {
+      refuse(id, t('table.discard.full'));
+      animate(done, [{ scale: '1' }, { scale: '1.09' }, { scale: '1' }, { scale: '1.09' }, { scale: '1' }], 620); // what to do next
+      return;
+    }
     const from = hand.rect(id);
     picks.push(id);
     play('play');
@@ -67,6 +71,14 @@ export function createDiscard(view, { act, hand, redraw }) {
     el, pick, legal: free, get picks() { return picks; },
     suggest(hint) {
       picks = [...(hint?.cards || [])].filter((id) => free.has(id)).slice(0, count);
+      draw();
+      redraw();
+    },
+    /** The choice in progress, given back to the next panel when the language changes. */
+    save: () => ({ picks, slam }),
+    load(kept) {
+      ({ picks, slam } = kept);
+      box.checked = slam;
       draw();
       redraw();
     },

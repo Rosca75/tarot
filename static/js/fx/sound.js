@@ -116,12 +116,19 @@ const phrase = (at, beat, notes) => {
 const SOUNDS = {
   deal: (at) => hiss(at, { from: 6500, to: 2200, q: 1.2, peak: 0.34, attack: 0.02, decay: 0.09 }),
   play: (at) => card(at, 0.35),
-  collect: (at) => {
+  /** A trick is swept up. value (0..1) is what it is worth; mine: a bright note, higher when it is rich. */
+  collect: (at, { value = 0, mine = false } = {}) => {
     for (let i = 0; i < 4; i += 1) {
       hiss(at + i * 0.045, { from: 3800 - i * 500, to: 1200, q: 0.9, peak: 0.2, decay: 0.08 });
     }
     knock(at + 0.21, 150, 0.18);
+    if (mine) ting(at + 0.2, 520 * 2 ** value, 0.05 + 0.05 * value);
+    else if (value > 0.5) tone(at + 0.2, 200, { type: 'triangle', peak: 0.08, decay: 0.25, to: 150 });
   },
+  /** A high trump lands on the table. */
+  thump: (at) => { knock(at, 82, 0.6); hiss(at, { from: 500, type: 'lowpass', peak: 0.25, decay: 0.09 }); },
+  /** Something good for the player in the middle of a deal. */
+  gain: (at) => phrase(at, 0.11, [[0, [67], 1], [1, [72], 1], [2, [76, 79], 3]]),
   flip: (at) => {
     hiss(at, { from: 1500, to: 6000, q: 1.5, peak: 0.18, attack: 0.05, decay: 0.05 });
     card(at + 0.11, 0.22);
@@ -151,12 +158,13 @@ const SOUNDS = {
 };
 export const SOUND_NAMES = Object.keys(SOUNDS);
 
-export function play(name) {
+/** options: only for the sounds that have some (see SOUNDS). */
+export function play(name, options) {
   if (!enabled || volume <= 0 || !SOUNDS[name]) return;
   try {
     if (!setup()) return;
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-    SOUNDS[name](ctx.currentTime + 0.005);
+    SOUNDS[name](ctx.currentTime + 0.005, options);
   } catch (err) {
     console.warn('sound', name, err);
   }

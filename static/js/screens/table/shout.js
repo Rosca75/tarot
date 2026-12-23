@@ -1,19 +1,24 @@
 // Big moments in the middle of the table: a painted word, a sentence, sometimes cards.
 import { h } from '../../ui/dom.js';
-import { animate } from '../../fx/anim.js';
+import { animate, flyFrom } from '../../fx/anim.js';
 import { cardRow } from './cards.js';
 
-export function createShout() {
+/** onShow: called when words appear, so that the status line does not contradict them. */
+export function createShout({ onShow } = {}) {
   const el = h('div', { class: 'tb-shout', role: 'status', hidden: true });
 
-  /** Shows the words; the returned function takes them away. */
-  function show({ word, text, cards, tone = 'lamp', scope }) {
+  /** Shows the words; the returned function takes them away. from: { card: rectangle } makes a
+   *  card fly from its place on the table into the announcement. */
+  function show({ word, text, cards, tone = 'lamp', from = {}, scope }) {
+    onShow?.();
     const title = word ? h('p', { class: `tb-shout-word is-${tone}`, style: { '--len': String(word.length) } }, word) : null;
     const row = cards?.length ? cardRow(cards) : null;
     const line = text ? h('p', { class: 'tb-shout-text' }, text) : null;
     el.replaceChildren(...[title, row, line].filter(Boolean));
     el.classList.toggle('has-cards', Boolean(row));
+    el.classList.toggle('has-word', Boolean(title));
     el.hidden = false;
+    for (const c of row?.children || []) if (from[c.dataset.card]) flyFrom(c, from[c.dataset.card], { duration: 340, scope });
     animate(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, scope });
     if (title) {
       animate(title, [

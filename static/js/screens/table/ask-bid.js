@@ -3,18 +3,15 @@
 import { h } from '../../ui/dom.js';
 import { t, tn } from '../../i18n/index.js';
 import { isOudler } from './cards.js';
+import { targetsList } from './contract.js';
 
 const BIDS = ['pass', 'petite', 'garde', 'gardeSans', 'gardeContre'];
 const TIMES = { petite: 1, garde: 2, gardeSans: 4, gardeContre: 6 };
-const TARGETS = [56, 51, 41, 36]; // points needed with 0, 1, 2, 3 oudlers (docs/03-RULES.md)
 
 /** The four targets, with a mark on the one that matches the oudlers in hand. */
 function targets(held) {
   return h('div', { class: 'tb-targets' },
-    h('span', { class: 'tb-targets-text' }, tn('table.bid.oudlers', held)),
-    h('ol', { class: 'tb-targets-list' }, TARGETS.map((points, n) => h('li', {
-      class: n === held ? 'is-now' : '', title: tn('table.bid.target', n, { points }),
-    }, h('small', null, tn('table.oudlers', n)), h('b', { class: 'num' }, String(points))))));
+    h('span', { class: 'tb-targets-text' }, tn('table.bid.oudlers', held)), targetsList(held));
 }
 
 export function createBidding(view, { act }) {

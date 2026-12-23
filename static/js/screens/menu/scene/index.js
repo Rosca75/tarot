@@ -1,7 +1,7 @@
 // Builds the street corner: layers, regulars, table and hand of cards. All positions are in
 // scene units (CSS variable --u, see menu.css); the stage is 860 × 900 units.
 import { h, clear } from '../../../ui/dom.js';
-import { cardSvg, setIndexLetters } from '../../../cards/index.js';
+import { cardSvg } from '../../../cards/index.js';
 import { t } from '../../../i18n/index.js';
 import { mouseFull } from '../../../characters/index.js';
 import { paletteOf, phaseAt } from './palette.js';
@@ -31,9 +31,8 @@ let hand = 0;
 /** Moves on to the next hand, in turn. */
 export const nextHand = () => { hand = (hand + 1) % HANDS.length; };
 
-/** The current hand: seven real cards fanned at the bottom of the window, letters in the current language. */
+/** The current hand: seven real cards fanned at the bottom of the window, words in the current language. */
 export function fanCards(fourColours) {
-  setIndexLetters([t('card.index.11'), t('card.index.12'), t('card.index.13'), t('card.index.14')]);
   const ids = HANDS[hand];
   return ids.map((id, i) => h('span', {
     class: 'mn-card', html: cardSvg(id, { fourColours }), style: { '--i': i - (ids.length - 1) / 2 },

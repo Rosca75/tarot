@@ -102,6 +102,11 @@ var goodMoves = []example{
 	{"feedLikely", "H13", "", position{players: 4, seat: 3, hand: "H13 H2 S12", out: "H14 H6 S2 S5 T9 T10", trick: "1:T8 2:H4"}},
 	{"letPartner", "H2", "", position{players: 4, seat: 1, hand: "H9 H2 S12", out: "H14 H6 S2 S5 T9 T10", trick: "0:H13"}},
 	{"giveLittle", "H2", "", position{players: 4, seat: 3, hand: "H13 H2 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14 1:H3 2:H4"}},
+	{"nothingToGive", "H2", "", position{players: 4, seat: 3, hand: "H9 H2 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14 1:H3 2:H4"}},
+	{"riskLittle", "H2", "", position{players: 4, seat: 2, hand: "H9 H2 S12", out: "H5 H12 S2 S5 T9 T10", trick: "1:H8"}},
+	{"riskLittle", "H9", "", position{players: 4, seat: 2, hand: "H9 S12 S13", out: "H5 H12 S2 S5 T9 T10", trick: "1:H8"}},
+	{"petitChance", "T1", "", position{players: 4, seat: 1, hand: "T1 T4 S12", out: "H5 H6 S2 S5 T9 T10"}},
+	{"petitChance", "T1", "", position{players: 4, seat: 3, hand: "T1 T4 S12", out: "H5 H6 S2 S5 T9 T10", trick: "1:H7 2:H8"}},
 	{"cheapestLoss", "H12", "", position{players: 4, seat: 3, hand: "H13 H12 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14 1:H3 2:H4"}},
 	{"keepHigh", "H2", "", position{players: 4, seat: 3, hand: "H13 H2 S12", out: "H14 H6 S2 S5 T9 T10", trick: "1:H7 2:H3"}},
 	{"excuseSaves", "EX", "", position{players: 4, seat: 3, hand: "EX H13 S12 S2", out: "H5 H6 S3 S5 T9 T10", trick: "0:H14 1:H3 2:H4"}},
@@ -130,6 +135,7 @@ var badMoves = []example{
 	{"petitRisked", "T1", "T5", position{players: 4, seat: 3, hand: "T1 T5 S12", out: "H5 H6 S2 S5 T9 T10", trick: "1:H7 2:H8"}},
 	{"petitMissed", "EX", "T9", position{players: 4, seat: 2, hand: "T9 EX S9", out: "H5 H6 S2 S5 T10 T11", trick: "3:H3 0:T1 1:H4"}},
 	{"gavePoints", "H13", "H2", position{players: 4, seat: 3, hand: "H13 H2 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14 1:H3 2:H4"}},
+	{"gaveMaster", "H13", "H2", position{players: 4, seat: 1, hand: "H13 H2 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14"}},
 	{"exposed", "H13", "H2", position{players: 4, seat: 3, hand: "H13 H2 S12", out: "H14 H6 S2 S5 T9 T10", trick: "1:H7 2:H3"}},
 	{"ruffedLead", "H13", "S2", position{players: 4, seat: 1, hand: "H13 H2 S2", out: "H14 H6 S3 S5 T9 T10", past: []string{"3:H9 0:T4"}}},
 	{"trumpTooHigh", "T21", "T11", position{players: 4, seat: 3, hand: "T21 T11 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14 1:H3 2:H4"}},
@@ -186,6 +192,12 @@ func TestReasonsNotSaid(t *testing.T) {
 			trick: "0:H7 1:H14 2:H4"}},
 		// The side has won every trick: the Excuse waits for the last one.
 		{"excuseNow", "EX", "", position{players: 4, seat: 1, hand: "EX S12", out: "H5 H6 S3 S5 T9 T10", trick: "0:H14"}},
+		// The Petit is no small trump to spend, nor a trump that makes others fall.
+		{"cheapRuff", "T1", "", position{players: 4, seat: 0, hand: "T1 T2 T8 S12", out: "H5 S3 S5 T9 T10 T11", trick: "3:H7"}},
+		{"drawTrumps", "T1", "", position{players: 4, seat: 0, hand: "T21 T1 S12", out: "H5 H6 S3 S5 T9 T10"}},
+		{"helpTrumps", "T1", "", position{players: 5, seat: 2, partner: 2, called: "H14", hand: "T1 S12 H14", out: "H5 H6 S3 S5 T9 T10 D2 D3"}},
+		// "Play small" would be absurd about a queen.
+		{"letPartner", "H13", "", position{players: 4, seat: 1, hand: "H13 H2 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14"}},
 		// The taker may overruff: the Petit is not safe.
 		{"petitHome", "T1", "", position{players: 4, seat: 3, hand: "T1 S12", out: "H5 H6 S3 S5 T9 T10", trick: "1:H7 2:H8"}},
 	}
@@ -193,5 +205,10 @@ func TestReasonsNotSaid(t *testing.T) {
 		if find(newFacts(e.observe()).pros(one(e.card)), e.code) != nil {
 			t.Errorf("%s should not be said about %s", e.code, e.card)
 		}
+	}
+	// A partner is known to ruff: the queen under the king is a good gift.
+	ruff := position{players: 4, seat: 1, hand: "H13 H2 S12", out: "H5 H6 S2 S5 T9 T10", trick: "0:H14", past: []string{"0:H9 2:T4"}}
+	if find(newFacts(ruff.observe()).cons(one("H13"), one("H2")), "gaveMaster") != nil {
+		t.Error("a queen for a partner who ruffs is called a mistake")
 	}
 }

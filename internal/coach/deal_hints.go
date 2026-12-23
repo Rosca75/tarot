@@ -2,6 +2,7 @@ package coach
 
 import (
 	"math"
+	"slices"
 
 	"tarot/internal/ai"
 	"tarot/internal/tarot"
@@ -15,26 +16,71 @@ func (s *study) hintBid() Hint {
 	var ideas []idea
 	if !s.forced() {
 		option := s.prudent(s.options[s.advised])
-		bid = option.Bid
-		ideas = append(handIdeas(s.o, bid != tarot.Pass), s.bidIdeas(option)...)
+		bid, ideas = option.Bid, s.bidReasons(option)
 	}
 	return Hint{Kind: kindBid, Bid: &bid, Reasons: best(ideas, 3)}
 }
 
-// prudent replaces a contract without the dog by a more modest bid, unless it should
-// be won 7 times out of 10. It may be a good bet in the long run, but a beginner
-// would only remember the crash.
+// What the coach wants before it advises a bid: chances of winning. A bolder bid may
+// be a good bet in the long run, but a beginner would only remember the crash.
+const (
+	sureSans  = 0.96 // a contract without the dog
+	fairGarde = 0.55 // a Garde rather than a Petite
+	fairTry   = 0.47 // a Petite rather than a pass
+)
+
+// prudent replaces the bid of level 4 by a more modest one when its chances are too low.
 func (s *study) prudent(option ai.Option) ai.Option {
-	if option.Bid <= tarot.Garde || option.Win >= 0.7 {
+	if option.Bid > tarot.Garde && option.Win < sureSans {
+		modest := ai.Option{Value: math.Inf(-1)}
+		for _, other := range s.options {
+			if other.Bid <= tarot.Garde && other.Value > modest.Value {
+				modest = other
+			}
+		}
+		option = modest
+	}
+	if option.Bid >= tarot.Garde && option.Win >= fairGarde {
 		return option
 	}
-	modest := ai.Option{Value: math.Inf(-1)}
-	for _, other := range s.options {
-		if other.Bid <= tarot.Garde && other.Value > modest.Value {
-			modest = other
+	// An even bet at the lowest stake is worth trying: that is how one learns.
+	if petite := s.offer(tarot.Petite); petite.Win >= fairTry && petite.Bid == tarot.Petite {
+		return petite
+	}
+	return s.offer(tarot.Pass)
+}
+
+// offer returns the option for a bid, or for passing if that bid is not allowed.
+func (s *study) offer(bid tarot.Bid) (found ai.Option) {
+	for _, option := range s.options {
+		if option.Bid == bid || option.Bid == tarot.Pass && found.Bid != bid {
+			found = option
 		}
 	}
-	return modest
+	return found
+}
+
+// boldest is the bid of level 4, which takes more risks than the coach.
+func (s *study) boldest() tarot.Bid { return s.options[s.advised].Bid }
+
+// forTaking and forPassing are the ideas that only make sense with one of the answers.
+// Said with the other, they would look like a mistake of the coach.
+var (
+	forTaking = map[string]bool{"twoOudlers": true, "threeOudlers": true, "manyTrumps": true, "highTrumps": true,
+		"kings": true, "bidVoid": true, "averageTrumps": true}
+	forPassing = map[string]bool{"noOudler": true, "fewTrumps": true, "noKing": true, "averageTrumps": true}
+)
+
+// bidReasons lists the ideas that go the same way as a bid.
+func (s *study) bidReasons(option ai.Option) []idea {
+	taking := option.Bid != tarot.Pass
+	list := append(handIdeas(s.o, taking), s.bidIdeas(option)...)
+	return slices.DeleteFunc(list, func(i idea) bool {
+		if taking {
+			return forPassing[i.Code] && !forTaking[i.Code]
+		}
+		return forTaking[i.Code] && !forPassing[i.Code]
+	})
 }
 
 // average number of trumps in a hand with 3, 4 and 5 players, rounded.
@@ -92,7 +138,11 @@ func (s *study) bidIdeas(chosen ai.Option) (list []idea) {
 		list = append(list, say("skipDog", 2.5, "bid", chosen.Bid))
 	}
 	shown := s.contract(chosen)
-	if shown.Bid != tarot.Pass {
+	switch {
+	case shown.Bid == tarot.Pass:
+	case chosen.Bid == tarot.Petite && chosen.Win < fairGarde:
+		list = append(list, chanceIdea("evenChance", shown))
+	case chosen.Bid != tarot.Pass || shown.Win < 0.5: // the chances of a bid that was rejected must explain why
 		list = append(list, chanceIdea("chance", shown))
 	}
 	if chosen.Bid != tarot.Pass {

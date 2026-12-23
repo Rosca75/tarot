@@ -15,7 +15,8 @@ export function countUp(el, to, { from = 0, ms = 900, format = String, scope } =
   return new Promise((resolve) => {
     const start = performance.now();
     let frame = 0;
-    const end = () => { cancelAnimationFrame(frame); clearTimeout(guard); el.textContent = format(to); resolve(); };
+    let off = () => {}; // the scope lasts for the whole match: it must not keep every panel alive
+    const end = () => { cancelAnimationFrame(frame); clearTimeout(guard); off(); el.textContent = format(to); resolve(); };
     const guard = setTimeout(end, total + 400);
     const step = (now) => {
       const at = Math.min(1, (now - start) / total);
@@ -23,7 +24,7 @@ export function countUp(el, to, { from = 0, ms = 900, format = String, scope } =
       el.textContent = format(Math.round(from + (to - from) * (1 - (1 - at) ** 3)));
       frame = requestAnimationFrame(step);
     };
-    scope?.onCancel(end);
+    if (scope) off = scope.onCancel(end);
     frame = requestAnimationFrame(step);
   });
 }

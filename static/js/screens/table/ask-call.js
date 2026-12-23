@@ -5,7 +5,7 @@ import { cardEl, nameOf, rankOf } from './cards.js';
 
 export function createCall(view, { act }) {
   const own = new Set(view.hand);
-  const cards = view.callable.map((id) => h('div', { class: 'tb-call-card' },
+  const cards = view.callable.map((id) => h('div', { class: ['tb-call-card', own.has(id) ? 'is-own' : ''] },
     cardEl(id, { tag: 'button', states: 'is-legal', title: nameOf(id), onClick: () => act('call', id) }),
     own.has(id) ? h('span', { class: 'tb-call-own' }, t('table.call.own')) : null));
   const rank = view.callable.length ? rankOf(view.callable[0]) : 14;

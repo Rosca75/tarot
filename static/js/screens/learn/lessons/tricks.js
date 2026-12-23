@@ -3,6 +3,10 @@ export default {
   id: 'tricks',
   trump: 4,
   steps: [
+    {
+      id: 'aim', kind: 'show', pose: 'wave',
+      view: { seats: [['colette', 'taker'], ['marcel', 'defender'], ['gaston', 'defender'], ['you', 'defender']] },
+    },
     { id: 'turn', kind: 'show', view: { table: [[0, 'H9'], [1, 'H2'], [2, 'H12'], [3, 'H7']] } },
     { id: 'led', kind: 'show', view: { trick: [[1, 'D8'], [2, 'D13'], [3, 'D5'], [0, 'D10']], winner: 2 } },
     {

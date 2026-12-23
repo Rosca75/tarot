@@ -7,7 +7,7 @@ import { plaque } from '../../ui/plaque.js';
 import { stagger } from '../../fx/anim.js';
 import { play } from '../../fx/sound.js';
 import { LESSONS, nextLesson } from './lessons/index.js';
-import { FIRST_GAME } from './lessons/first.js';
+import { ANOTHER_GAME } from './lessons/first.js';
 import { lessonTitle } from './text.js';
 import { MAP, STOPS, planSvg } from './map-art.js';
 
@@ -39,7 +39,7 @@ function heading({ done, next, onOpen, onPlay, onExit }) {
   const label = next ? (done.length ? t('learn.resume') : t('learn.start')) : t('learn.again');
   const main = plaque({
     label, sub: next ? lessonTitle(next) : '', size: 'sm', className: 'lmap-go', attrs: { 'data-action': 'resume' },
-    onClick: () => (next ? onOpen(next) : onPlay(FIRST_GAME)),
+    onClick: () => (next ? onOpen(next) : onPlay(ANOTHER_GAME)),
   });
   return h('header', { class: 'lmap-head' },
     h('button', { type: 'button', class: 'btn btn-ghost lback', onClick: onExit }, h('span', { 'aria-hidden': 'true' }, '←'), t('common.menu')),

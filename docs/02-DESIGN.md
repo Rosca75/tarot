@@ -56,6 +56,8 @@ The plain-language label is always shown first; the coffee is the picture.
 Motion explains the game: a card flies from the seat that plays it, the winning card lifts, the trick is swept to the winner,
 the dog flips open. The one flourish: at launch, plaques drop and swing into place while cards deal themselves into
 a fan. Slam and match victory get confetti. Everything else is a response to the player.
+Tone follows the player's side, never the taker's: gold and a smile when it gains, red and a long face when it loses
+(trick points, captured Petit, end of a deal).
 
 ## Copy
 Short, spoken, concrete. A button says what happens. Errors say why and what to do

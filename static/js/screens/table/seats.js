@@ -23,11 +23,25 @@ export function createSeat(seat, place) {
   let look = '';
   let held = -1;
   let speech = 0; // only the last sentence may hide the bubble
+  let feeling = 0; // a passing mood, which a redraw must not wipe out
+  let usual = null; // [character, mood] when no feeling is in the way
 
   function setMood(character, mood) {
     if (look === `${character}/${mood}`) return;
     look = `${character}/${mood}`;
     face.innerHTML = characterSvg(character, mood);
+  }
+
+  /** A mood for a moment (a rich trick won, a King lost), then back to the usual face. */
+  function feel(character, mood, hold = 1300, scope = undefined) {
+    feeling += 1;
+    const mine = feeling;
+    setMood(character, mood);
+    wait(hold, scope).then(() => {
+      if (mine !== feeling) return;
+      feeling = 0;
+      if (usual) setMood(...usual);
+    });
   }
 
   /** Redraws the fan of backs with as many cards as the player really holds. */
@@ -41,6 +55,14 @@ export function createSeat(seat, place) {
     count.title = tn('table.cards', n);
   }
 
+  /** Tricks won: a small pile of backs that grows, and their number. */
+  function pile(n) {
+    const backs = Array.from({ length: Math.min(n, 6) }, (_, i) => miniBack({ style: { left: `${i * 3}px` } }));
+    return h('span', { class: 'tb-chip is-tricks', title: tn('table.tricks', n), 'aria-label': tn('table.tricks', n) },
+      n ? h('span', { class: 'tb-pile', style: { '--n': String(backs.length) } }, backs) : null,
+      h('span', { class: 'tb-tricks-full' }, tn('table.tricks', n)), h('span', { class: 'tb-tricks-short num' }, String(n)));
+  }
+
   const chip = (tone, text, title) => h('span', { class: `tb-chip is-${tone}`, title: title || null }, text);
 
   function describe(s, view) {
@@ -49,7 +71,7 @@ export function createSeat(seat, place) {
     if (view.taker >= 0) {
       if (s.role !== 'unknown') list.push(chip(s.role, t(`role.${s.role}`))); // i18n: role.*
       else if (view.phase !== 'cancelled') list.push(chip('unknown', '?', t('role.unknown')));
-      if (view.phase !== 'calling' && view.phase !== 'discarding') list.push(chip('tricks', tn('table.tricks', s.tricks)));
+      if (view.phase !== 'calling' && view.phase !== 'discarding') list.push(pile(s.tricks));
     }
     return list;
   }
@@ -67,7 +89,8 @@ export function createSeat(seat, place) {
     el.dataset.role = view.taker >= 0 ? s.role : 'none';
     el.classList.toggle('is-turn', turn);
     setCount(s.cardCount);
-    setMood(s.character, mood || (turn && !s.isHuman ? 'thinking' : 'idle'));
+    usual = [s.character, mood || (turn && !s.isHuman ? 'thinking' : 'idle')];
+    if (!feeling) setMood(...usual);
   }
 
   /** A sentence in the bubble. Resolves at once: talking never slows the game down. */
@@ -82,10 +105,12 @@ export function createSeat(seat, place) {
   }
 
   const hush = () => { speech += 1; bubble.hidden = true; };
+  /** The chips pop, to show that a role has just become known. */
+  const pop = () => animate(chips, [{ scale: '.4', opacity: 0 }, { scale: '1.15', opacity: 1 }, { scale: '1', opacity: 1 }], 420);
   const pulse = () => animate(portrait, [{ scale: '1' }, { scale: '1.16' }, { scale: '1' }], 420);
 
   return {
-    el, render, setMood, setCount, say, hush, pulse, portrait,
+    el, render, setMood, feel, setCount, say, hush, pulse, pop, portrait,
     count: () => held,
     rect: () => (seat ? fan : portrait).getBoundingClientRect(),
     faceRect: () => portrait.getBoundingClientRect(),

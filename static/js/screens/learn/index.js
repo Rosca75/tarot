@@ -2,8 +2,7 @@
 // params.lesson opens a lesson directly.
 import { navigate } from '../../app.js';
 import { state, saveSettings } from '../../state.js';
-import { t } from '../../i18n/index.js';
-import { setIndexLetters } from '../../cards/index.js';
+import { askReplace } from '../menu/replace.js';
 import { LESSONS, lessonById, LESSON_IDS } from './lessons/index.js';
 import { runLesson } from './lesson.js';
 import { showMap } from './map.js';
@@ -41,7 +40,13 @@ function openLesson(lesson) {
   });
 }
 
-const playForReal = (config) => navigate('table', { config: { ...config } });
+/** Opens the real table, unless the player prefers to keep the game already saved. */
+async function playForReal(config) {
+  const from = current;
+  const answer = await askReplace();
+  if (!answer || from !== current) return; // cancelled, or the screen has been left
+  navigate('table', answer === 'resume' ? { resume: true } : { config: { ...config } });
+}
 
 function finish(lesson) {
   replace('finish');
@@ -52,7 +57,6 @@ function finish(lesson) {
 
 export function mount(el, params = {}) {
   root = el;
-  setIndexLetters([11, 12, 13, 14].map((rank) => t(`card.index.${rank}`)));
   const lesson = lessonById(params.lesson);
   if (lesson) openLesson(lesson); else openMap();
 }

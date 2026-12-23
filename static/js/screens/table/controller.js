@@ -5,6 +5,7 @@ import { api } from '../../api.js';
 import { state, setState } from '../../state.js';
 import { t, has } from '../../i18n/index.js';
 import { toast } from '../../ui/toast.js';
+import { storageNotice } from '../../ui/storage.js';
 import { isDialogOpen, openDialog } from '../../ui/dialog.js';
 import { createScope, wait } from '../../fx/anim.js';
 import { play } from '../../fx/sound.js';
@@ -29,13 +30,25 @@ export function restBefore(view) {
     case 'calling': return 900;
     case 'discarding': return view.dog.location === 'table' ? 0 : 1100;
     case 'announcing': return 700;
-    case 'trickDone': return view.config.coach ? 1500 : 1150;
+    case 'trickDone': return view.config.coach ? 1400 : 1000;
     case 'playing': return 620;
     default: return 0;
   }
 }
 
-export function createController({ scope, onLost }) {
+/** True if the player did exactly what the last hint said. */
+export function sameAction(hint, kind, args) {
+  if (!hint || hint.kind !== kind) return false;
+  switch (kind) {
+    case 'bid': return hint.bid === args[0];
+    case 'announce': return Boolean(hint.chelem) === Boolean(args[0]);
+    case 'discard': return [...(hint.cards || [])].sort().join() === [...args[0]].sort().join() && Boolean(hint.chelem) === Boolean(args[1]);
+    default: return hint.card === args[0];
+  }
+}
+
+/** onLost: there is no game any more; onLeave: the player goes back to the menu. */
+export function createController({ scope, onLost, onLeave }) {
   let stage = null;
   let view = null;
   let step = null;      // scope of the pause or animation in progress, cancelled to skip it
@@ -79,9 +92,14 @@ export function createController({ scope, onLost }) {
     }
   }
 
-  /** Plays the events of an update, then draws its view. */
+  /** Plays the events of an update, then draws its view. A dialog stops everything at once. */
   async function apply(update) {
-    for (const event of update.events || []) await show(event, update);
+    if ('unsaved' in update) storageNotice(!update.unsaved);
+    for (const event of update.events || []) {
+      await awake();
+      await show(event, update);
+    }
+    await awake();
     if (gone()) return;
     view = update.view;
     setState({ view });
@@ -136,24 +154,36 @@ export function createController({ scope, onLost }) {
       title: t('table.lost.title'), content: t('table.lost.text'), dismissible: false,
       actions: [{ label: t('common.menu'), value: false, variant: 'secondary' }, { label: t('common.retry'), value: true, variant: 'primary', autofocus: true }],
     }).result;
-    if (!again && !gone()) onLost();
+    if (!again && !gone()) onLeave();
+  }
+
+  /** An answer that did not get through: ask Go where we are, and the player if Go is silent. */
+  async function recover() {
+    try {
+      await resync('unknown');
+    } catch (err) {
+      console.error('GetView', err);
+      await askRetry();
+      if (!gone()) stage.render(view); // the question is back on the table
+    }
   }
 
   /** An action of the human. Ignored while the table is moving, so a double click plays once. */
   async function act(kind, ...args) {
     if (busy || gone() || view.awaiting !== kind) return;
     busy = true;
+    const advised = sameAction(stage.hint, kind, args);
+    if (kind !== 'nextDeal') stage.settle(args[0]);
     try {
       const update = await call(METHODS[kind], ...args);
       if (gone()) return;
       if (update.error) { play('error'); await resync(update.error); } else {
-        if (kind === 'play' || kind === 'bid') stage.settle();
-        stage.coach?.showFeedback(update.feedback, update.view);
+        stage.coach?.showFeedback(update.feedback, update.view, { advised });
         await apply(update);
       }
     } catch (err) {
       console.error(kind, err);
-      if (!gone()) await resync('unknown').catch(askRetry);
+      if (!gone()) await recover();
     }
     await run();
   }
@@ -186,6 +216,8 @@ export function createController({ scope, onLost }) {
     attach(next) { stage = next; stage.render(view); },
     act, hint, skip,
     stop() { ended = true; skip(); },
+    /** The match is finished or was closed: nothing is saved any more. */
+    over: () => ended || view.awaiting === 'gameOver',
     ready: () => !busy,
     view: () => view,
     mustConfirm: () => Boolean(state.settings.confirmPlay),

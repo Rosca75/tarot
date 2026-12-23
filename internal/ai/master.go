@@ -24,6 +24,16 @@ const caution = 1.0
 // level 4 to go against a principle, such as not risking the Petit.
 const unusual = 4.0
 
+// thirst is what level 4 gives up for the pleasure of playing, in points paid by
+// each defender.
+const thirst = 10.0
+
+// reckless is true for a contract without the dog that is not nearly certain. The
+// simulations like the high stakes, but at a real table these bids are rare events.
+func reckless(option *Option) bool {
+	return option.Bid == tarot.GardeSans && option.Win < 0.8 || option.Bid == tarot.GardeContre && option.Win < 0.92
+}
+
 // slamConfidence is the success rate wanted in the simulations before announcing
 // a slam.
 const slamConfidence = 0.9
@@ -39,7 +49,23 @@ func (m *master) think(o *tarot.Observation) []Option {
 	return Evaluate(*o, b, m.rng)
 }
 
-func (m *master) Bid(o tarot.Observation) tarot.Bid { return m.choose(&o).Bid }
+// Bid is bolder than the advice of Recommend: when level 3 would play the hand,
+// passing must be clearly better. Always waiting for a sure profit is no fun for
+// the others: with four players, one deal in three was thrown away.
+func (m *master) Bid(o tarot.Observation) tarot.Bid {
+	options := m.think(&o)
+	best := options[Recommend(o, options)]
+	if best.Bid != tarot.Pass || usualBid(&o) == tarot.Pass {
+		return best.Bid
+	}
+	top := best.gain - thirst*float64(o.Players-1)
+	for _, option := range options {
+		if s := option.gain - caution*option.doubt; option.Bid != tarot.Pass && !reckless(&option) && s > top {
+			best, top = option, s
+		}
+	}
+	return best.Bid
+}
 
 func (m *master) Call(o tarot.Observation) tarot.Card { return m.choose(&o).Card }
 
@@ -79,6 +105,9 @@ func Recommend(o tarot.Observation, options []Option) int {
 	best, top := 0, math.Inf(-1)
 	for i, option := range options {
 		s := option.gain - caution*option.doubt - handicap(option.Card)
+		if reckless(&option) {
+			continue
+		}
 		if option.Chelem {
 			if option.Slam < slamConfidence {
 				continue

@@ -1,5 +1,9 @@
 // Lesson 12: a last warm-up, then the real table with the coach.
-export const FIRST_GAME = Object.freeze({ players: 4, level: 1, deals: 3, coach: true });
+export const ANOTHER_GAME = Object.freeze({ players: 4, level: 1, deals: 3, coach: true });
+// The very first guided game is always dealt the same way, so that it teaches every role: the
+// player defends an easy contract, then holds a clear Garde, then a hesitant hand. It also sits
+// Colette, Marcel and Gaston as below. Checked by internal/game/guided_test.go.
+export const FIRST_GAME = Object.freeze({ ...ANOTHER_GAME, seed: 22187869 });
 
 export default {
   id: 'first',

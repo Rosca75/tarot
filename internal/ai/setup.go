@@ -36,13 +36,7 @@ func auction(o *tarot.Observation, w *world, mine tarot.Bid) (taker int, contrac
 }
 
 // usualBid is what level 3 says.
-func usualBid(o *tarot.Observation) tarot.Bid {
-	above := tarot.Pass
-	for _, b := range o.Bids {
-		above = max(above, b.Bid)
-	}
-	return usual[o.Players-3].bidFrom(o.Hand, o.Players, above, 0)
-}
+func usualBid(o *tarot.Observation) tarot.Bid { return usual[o.Players-3].choose(o, 0) }
 
 // open carries out the call and the discard, and returns the deal ready to be
 // played. called is NoCard to let the taker choose.

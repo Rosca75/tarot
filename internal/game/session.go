@@ -14,6 +14,7 @@ import (
 type Session struct {
 	store *store.Store
 	match *Match // nil when no match is loaded
+	ended bool   // the last match was abandoned: its save must not come back
 
 	// prepare, if set, adjusts a match that has just been created or loaded
 	// (tests use it to plug in their own computer players).
@@ -40,17 +41,18 @@ func (s *Session) Stats() store.Stats { return s.store.Stats() }
 
 // ResetStats empties the statistics.
 func (s *Session) ResetStats() store.Stats {
-	empty := store.NewStats()
-	if err := s.store.SaveStats(empty); err != nil {
+	if err := s.store.ResetStats(); err != nil {
 		log.Printf("[game] cannot reset the statistics: %v", err)
-		return s.store.Stats()
 	}
-	return empty
+	return s.store.Stats()
 }
+
+// StorageOK is false while something cannot be saved.
+func (s *Session) StorageOK() bool { return s.store.Healthy() }
 
 // load returns the match in memory, else the saved one, else nil.
 func (s *Session) load() *Match {
-	if s.match != nil {
+	if s.match != nil || s.ended {
 		return s.match
 	}
 	var saved savedMatch
@@ -79,7 +81,7 @@ func (s *Session) adopt(m *Match) {
 	if s.prepare != nil {
 		s.prepare(m)
 	}
-	s.match = m
+	s.match, s.ended = m, false
 }
 
 // HasSave tells whether there is a match to resume.
@@ -90,7 +92,7 @@ func (s *Session) HasSave() bool {
 
 // update builds the answer to a request.
 func (s *Session) update(events []Event, f *coach.Feedback, err error) Update {
-	u := Update{Events: events, View: emptyView(), Feedback: f}
+	u := Update{Events: events, View: emptyView(), Feedback: f, Unsaved: !s.store.Healthy()}
 	if u.Events == nil {
 		u.Events = []Event{}
 	}
@@ -118,21 +120,42 @@ func (s *Session) persist() {
 	}
 	record := m.record
 	m.record = nil
-	if record == nil || m.cfg.Coach {
-		return // games with the coach do not count
+	if record != nil && !m.cfg.Coach { // games with the coach do not count
+		// The change may be applied much later (see store.ChangeStats): what it
+		// depends on is read now, not when the match has moved on.
+		over, won := m.Over(), m.humanWon()
+		s.count(func(stats *store.Stats) {
+			stats.AddDeal(m.cfg.Players, m.cfg.Level, *record)
+			if over {
+				stats.AddMatch(m.cfg.Players, m.cfg.Level, won)
+			}
+		})
+	} else if err := s.store.FlushStats(); err != nil { // what failed last time
+		log.Printf("[game] still cannot save the statistics: %v", err)
 	}
-	stats := s.store.Stats()
-	stats.AddDeal(m.cfg.Players, m.cfg.Level, *record)
-	if m.Over() {
-		stats.AddMatch(m.cfg.Players, m.cfg.Level, m.humanWon())
+}
+
+// count changes the statistics. A failure is not final: the store keeps the change
+// and tries again after the next step.
+func (s *Session) count(change func(*store.Stats)) {
+	if err := s.store.ChangeStats(change); err != nil {
+		log.Printf("[game] cannot save the statistics yet: %v", err)
 	}
-	if err := s.store.SaveStats(stats); err != nil {
-		log.Printf("[game] cannot save the statistics: %v", err)
+}
+
+// countEndless counts an endless match in the statistics when it is given up,
+// since it can only end this way.
+func (s *Session) countEndless(m *Match) {
+	if m == nil || m.over || m.cfg.Coach || m.cfg.Deals > 0 || len(m.history) == 0 {
+		return
 	}
+	won := m.humanWon()
+	s.count(func(stats *store.Stats) { stats.AddMatch(m.cfg.Players, m.cfg.Level, won) })
 }
 
 // NewGame starts a match, replacing any other, and remembers its setup.
 func (s *Session) NewGame(cfg Config) Update {
+	s.countEndless(s.load())
 	m, events := NewMatch(cfg)
 	s.adopt(m)
 	settings := s.store.Settings()
@@ -229,18 +252,10 @@ func (s *Session) Hint() coach.Hint {
 	return noHint()
 }
 
-// Abandon drops the match and its save. An endless match can only end this
-// way, so it is counted in the statistics then.
+// Abandon drops the match and its save.
 func (s *Session) Abandon() bool {
-	m := s.load()
-	if m != nil && !m.over && !m.cfg.Coach && m.cfg.Deals == 0 && len(m.history) > 0 {
-		stats := s.store.Stats()
-		stats.AddMatch(m.cfg.Players, m.cfg.Level, m.humanWon())
-		if err := s.store.SaveStats(stats); err != nil {
-			log.Printf("[game] cannot save the statistics: %v", err)
-		}
-	}
-	s.match = nil
+	s.countEndless(s.load())
+	s.match, s.ended = nil, true
 	if err := s.store.DeleteGame(); err != nil {
 		log.Printf("[game] cannot delete the saved game: %v", err)
 		return false

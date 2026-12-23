@@ -16,6 +16,7 @@ import { createTools } from './tools.js';
 
 let cleanup = null;
 let launched = false; // the plaques only drop once per run of the application
+let lastKey = '';     // the plaque last chosen: coming back, the keyboard starts from it
 
 async function quit() {
   try {
@@ -39,7 +40,10 @@ function entries() {
 function createNav(tidy) {
   const signs = entries().map(({ key, size, go }) => ({
     key,
-    el: plaque({ label: t(`menu.${key}`), size, onClick: go, className: `mn-sign mn-sign-${key}` }),
+    el: plaque({
+      label: t(`menu.${key}`), size, className: `mn-sign mn-sign-${key}`,
+      onClick: () => { lastKey = key; go(); },
+    }),
   }));
   const nav = h('nav', { class: ['mn-nav', state.hasSave ? 'has-save' : ''], 'aria-label': t('common.menu') },
     signs.map(({ el }) => el));
@@ -97,6 +101,10 @@ function installScene(root, first, tidy) {
   tidy.add(() => { clearInterval(timer); live.stop(); });
 }
 
+function focusLast(signs) {
+  signs.find((el) => el.classList.contains(`mn-sign-${lastKey}`))?.focus({ preventScroll: true });
+}
+
 export function mount(root) {
   cleanup = createCleanup();
   const scope = createScope();
@@ -115,10 +123,12 @@ export function mount(root) {
   } else animate(nav, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, scope });
   cleanup.on(document, 'keydown', (e) => arrowKeys(root, signs)(e));
   if (first) return;
+  focusLast(signs);
   refreshSave(() => {
     const fresh = createNav(cleanup);
     nav.replaceWith(fresh.nav);
     ({ nav, signs } = fresh);
+    focusLast(signs);
   }, scope);
 }
 

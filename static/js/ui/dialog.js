@@ -6,6 +6,8 @@ import { play } from '../fx/sound.js';
 
 const stack = [];
 let serial = 0;
+// A double click that opens a dialog must not close it: its second press lands on the new backdrop.
+const BACKDROP_GRACE = 500; // the longest double-click delay commonly set, in ms
 
 export const isDialogOpen = () => stack.length > 0;
 export const closeAllDialogs = () => { while (stack.length) stack[stack.length - 1].close(); };
@@ -34,6 +36,17 @@ function actionButton(action, close) {
     autofocus: Boolean(action.autofocus),
     onClick: () => { play('select'); close(action.value); },
   }, action.label);
+}
+
+/** The veil behind a dialog. A click that starts and ends on it dismisses, once it is settled. */
+function backdropFor(panel, dismiss) {
+  const openedAt = performance.now();
+  let armed = false;
+  return h('div', {
+    class: 'dialog-backdrop',
+    onPointerdown: (e) => { armed = e.target === e.currentTarget && performance.now() - openedAt > BACKDROP_GRACE; },
+    onClick: (e) => { if (armed && e.target === e.currentTarget) dismiss(); },
+  }, panel);
 }
 
 /**
@@ -65,10 +78,7 @@ export function openDialog({ title, content, actions = [], dismissible = true, c
   title ? h('h2', { class: 'dialog-title', id: titleId }, title) : null,
   body,
   actions.length ? h('div', { class: 'dialog-actions' }, actions.map((a) => actionButton(a, close))) : null);
-  const backdrop = h('div', {
-    class: 'dialog-backdrop',
-    onPointerdown: (e) => { if (e.target === backdrop && entry.dismissible) close(); },
-  }, panel);
+  const backdrop = backdropFor(panel, () => { if (entry.dismissible) close(); });
   if (!stack.length) document.addEventListener('keydown', onKey, true);
   entry.close = close;
   stack.push(entry);

@@ -5,6 +5,9 @@ import { setLanguage } from './i18n/index.js';
 import { setSpeed, speedFactor } from './fx/anim.js';
 import { configureSound } from './fx/sound.js';
 
+/** Longest player name, the same limit as internal/store. */
+export const NAME_MAX = 24;
+
 export const DEFAULT_SETTINGS = Object.freeze({
   language: '', sound: true, volume: 0.7, speed: 'normal', fourColours: false,
   playerName: '', confirmPlay: false, tableTheme: 'jardin', lessonsDone: [], lastConfig: null,
@@ -15,6 +18,7 @@ export const state = {
   settings: { ...DEFAULT_SETTINGS },
   stats: null,
   hasSave: false,
+  storageOk: true, // false while Go cannot save (see ui/storage.js)
   locale: 'en',
   view: null,      // last View received from Go
   screen: null,    // name of the mounted screen

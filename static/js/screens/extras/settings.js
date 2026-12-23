@@ -1,11 +1,12 @@
 // Settings, saved as soon as they change (state.js applies them at once).
 import { h } from '../../ui/dom.js';
 import { t, getLanguage, LANGUAGES } from '../../i18n/index.js';
-import { state, saveSettings } from '../../state.js';
+import { state, saveSettings, NAME_MAX } from '../../state.js';
 import { play, configureSound } from '../../fx/sound.js';
 import { screen } from './shell.js';
 import { segmented, toggle } from './controls.js';
 import { themePicker, speedDemo, deckPreview } from './previews.js';
+import { percent } from './stats-views.js';
 
 let flushName = () => {};
 
@@ -25,7 +26,7 @@ function languageRow() {
 function nameRow(cleanup) {
   let timer = 0;
   const input = h('input', {
-    type: 'text', class: 'input set-input', maxlength: '20', value: state.settings.playerName,
+    type: 'text', class: 'input set-input', maxlength: NAME_MAX, value: state.settings.playerName,
     placeholder: t('common.you'), 'data-focus': 'name', autocomplete: 'off', spellcheck: 'false',
     'aria-label': t('settings.name'),
   });
@@ -41,8 +42,7 @@ function nameRow(cleanup) {
 }
 
 function soundRows() {
-  const percent = () => `${Math.round(state.settings.volume * 100)} %`;
-  const value = h('output', { class: 'num set-volume' }, percent());
+  const value = h('output', { class: 'num set-volume' }, percent(state.settings.volume, 1));
   const test = h('button', { type: 'button', class: 'btn btn-secondary', 'data-focus': 'test', onClick: () => play('win') }, t('settings.sound.test'));
   const slider = h('input', {
     type: 'range', class: 'slider', min: 0, max: 100, step: 5, value: Math.round(state.settings.volume * 100),
@@ -50,7 +50,7 @@ function soundRows() {
     onInput: (e) => {
       const volume = Number(e.target.value) / 100;
       configureSound({ volume });
-      value.textContent = `${e.target.value} %`;
+      value.textContent = percent(volume, 1);
     },
     onChange: async (e) => {
       await saveSettings({ volume: Number(e.target.value) / 100 });

@@ -39,11 +39,12 @@ type table struct {
 	winner  int        // who played it, -1 if nobody
 	highest int        // highest trump played, 0 if none
 	points  int        // value of the cards on the table, in half-points
+	petit   int        // who played the Petit, -1 if it is not there
 }
 
 // readTable looks at the cards on the table, in the order they were played.
 func readTable(trick []tarot.Play) table {
-	t := table{led: tarot.ExcuseSuit, best: tarot.NoCard, winner: -1}
+	t := table{led: tarot.ExcuseSuit, best: tarot.NoCard, winner: -1, petit: -1}
 	for _, p := range trick {
 		t.add(p)
 	}
@@ -55,6 +56,9 @@ func (t *table) add(p tarot.Play) {
 	t.points += int(p.Card.Value())
 	if p.Card == tarot.Excuse {
 		return
+	}
+	if p.Card == tarot.Petit {
+		t.petit = p.Seat
 	}
 	suit := p.Card.Suit()
 	if t.led == tarot.ExcuseSuit {

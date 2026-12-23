@@ -6,6 +6,7 @@
 .x-head .x-plaque { --fs: 27px; margin: 0; }
 .x-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .x-scroll { flex: 1; min-height: 0; overflow: auto; }
+.x-scroll:focus-visible { outline: 2px solid rgba(35, 75, 155, .35); outline-offset: -2px; } /* quiet: it is a whole page */
 .x-field { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .x-field-name { font-weight: 650; }
 .x-stepper { display: inline-flex; align-items: center; gap: 2px; padding: 3px; border-radius: var(--radius); background: var(--zinc-200); }

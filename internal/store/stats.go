@@ -179,26 +179,3 @@ func (s *Stats) AddMatch(players, level int, won bool) {
 		count(&l.MatchesWon, won)
 	}
 }
-
-// Stats reads the statistics. Missing, damaged or from another version: empty.
-func (s *Store) Stats() Stats {
-	v := NewStats()
-	if !s.read(statsFile, &v) {
-		return NewStats()
-	}
-	if v.Version != statsVersion {
-		s.quarantine(statsFile)
-		return NewStats()
-	}
-	tables := v.Tables
-	v.Tables = []TableStats{}
-	for _, t := range tables { // keeps only real tables, sorted and unique
-		if t.Players >= 3 && t.Players <= 5 && t.Level >= 1 && t.Level <= 4 {
-			*v.table(t.Players, t.Level) = t
-		}
-	}
-	return v
-}
-
-// SaveStats writes the statistics.
-func (s *Store) SaveStats(v Stats) error { return s.write(statsFile, v) }

@@ -55,12 +55,18 @@ type DiscardView struct {
 	Allowed []tarot.Card `json:"allowed"`
 }
 
-// ContractView is the winning bid.
+// ContractView is the winning bid, and how far the attack has gone: the oudlers
+// that it has won and lost in the finished tricks, and the points that it needs
+// for now. While the partner is unknown, only what the taker has won counts.
 type ContractView struct {
-	Bid    string      `json:"bid"`
-	Taker  int         `json:"taker"`
-	Called *tarot.Card `json:"called"`
-	Chelem bool        `json:"chelem"`
+	Bid        string       `json:"bid"`
+	Taker      int          `json:"taker"`
+	Called     *tarot.Card  `json:"called"`
+	Chelem     bool         `json:"chelem"`
+	Multiplier int          `json:"multiplier"`
+	Won        []tarot.Card `json:"won"`
+	Lost       []tarot.Card `json:"lost"`
+	Target     tarot.Half   `json:"target"`
 }
 
 // DogView is the dog: its cards only once they have been shown to everybody.
@@ -139,6 +145,7 @@ type View struct {
 // Update is the answer to every action: what happened, then the new state.
 type Update struct {
 	Error    string          `json:"error"`
+	Unsaved  bool            `json:"unsaved"` // the game or the statistics cannot be saved now
 	Events   []Event         `json:"events"`
 	View     View            `json:"view"`
 	Feedback *coach.Feedback `json:"feedback"`

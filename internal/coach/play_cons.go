@@ -47,6 +47,9 @@ func (f *facts) pointCons(c tarot.Card, result outcome) []idea {
 	if result == ours {
 		return nil
 	}
+	if f.beyondReach(c) && f.cheap(c) {
+		return []idea{say("gaveMaster", 2.2, "lost", c, "player", f.holder, "card", f.best)}
+	}
 	if f.led == tarot.ExcuseSuit {
 		if s := f.ruffer(c.Suit()); s >= 0 {
 			return []idea{say("ruffedLead", 2.4, "suit", c.Suit(), "player", s)}
@@ -57,6 +60,21 @@ func (f *facts) pointCons(c tarot.Card, result outcome) []idea {
 		return []idea{say("exposed", 1.8, "lost", c, "player", by)}
 	}
 	return nil
+}
+
+// beyondReach is true if c goes to a trick that an opponent holds with the best card of
+// its suit: only a ruff could take it back, and no partner to come is known to ruff.
+func (f *facts) beyondReach(c tarot.Card) bool {
+	if f.holder < 0 || f.sides[f.holder] != foe || f.takes(c) || f.best.IsTrump() || !above(f.best, f.out).IsEmpty() {
+		return false
+	}
+	for _, s := range f.later {
+		k := &f.known.Seats[s]
+		if f.sides[s] != foe && k.Void[f.led] && !k.Can.OfSuit(tarot.Trumps).IsEmpty() {
+			return false
+		}
+	}
+	return true
 }
 
 // cheap is true if a worthless card could be played instead of c.

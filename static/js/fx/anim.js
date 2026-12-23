@@ -172,9 +172,11 @@ export function confetti({ count = 160, length = 3200, scope } = {}) {
     const start = performance.now();
     let frame = 0;
     let timer = 0;
+    let off = () => {};
     const done = () => {
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      off();
       canvas.remove();
       resolve();
     };
@@ -188,6 +190,6 @@ export function confetti({ count = 160, length = 3200, scope } = {}) {
     };
     frame = requestAnimationFrame(draw);
     timer = setTimeout(done, total + 500);
-    scope?.onCancel(done);
+    if (scope) off = scope.onCancel(done);
   });
 }

@@ -31,7 +31,8 @@ so that each function and non-obvious block explains itself.
 | Browser end-to-end tests | `node tests/e2e/run.mjs` |
 | Compare AI levels | `go run ./cmd/arena` |
 
-Go 1.25+, Wails CLI v2.13.0 (keep equal to `wails/v2` in `go.mod`).
+Go 1.25 or 1.26, Wails CLI v2.13.0 (keep equal to `wails/v2` in `go.mod`). The CLI fails with Go 1.27:
+prefix it with `GOTOOLCHAIN=go1.26.0`. CI runs every check above on Windows and Linux (`.github/workflows/ci.yml`).
 
 ## 3. Layout
 
@@ -41,6 +42,7 @@ devserver.go      Same App served over HTTP for browsers/tests (build tag devser
 app*.go           App struct: every method exposed to JS. Thin: no game rules here
 internal/tarot/   Rules engine. Pure, deterministic, no I/O, no AI
 internal/ai/      The four computer levels. Sees only tarot.Observation (cannot cheat)
+internal/game/    A match in progress: turns, events, View, statistics. Joins the other packages
 internal/coach/   Hints and move feedback for the learning mode
 internal/store/   Settings, statistics, saved game (JSON in the user config dir)
 cmd/arena/        AI-vs-AI tournaments used to calibrate the levels
@@ -64,7 +66,7 @@ tests/            js/ (node --test) and e2e/ (Playwright)
 7. **Points are integers in half-points** (`Half`), never floats, until display.
 8. **No `Math.random`-style global randomness in Go**: pass a `*rand.Rand`, so any deal can
    be replayed from its seed.
-9. Files stay small: Go ≤ 300 lines, JS/CSS ≤ 250 lines (SVG art data may exceed it);
+9. Files stay small: Go ≤ 300 lines, JS/CSS ≤ 250 lines (SVG art data, translations and tests may exceed it);
    functions ≤ 50 lines. Split by responsibility.
 10. Asset paths have no `/static/` prefix (`/css/base.css`).
 11. Every animation respects the speed setting and `prefers-reduced-motion`, and none may

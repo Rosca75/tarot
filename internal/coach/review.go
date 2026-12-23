@@ -62,10 +62,10 @@ func (s *study) review(a Action) Feedback {
 	switch {
 	case v.loss >= v.limit:
 		f.Verdict = verdictMistake
-		f.Reasons = best(v.cons, 2)
+		f.Reasons = best(withoutRules(v.cons), 2)
 		for _, r := range hint.Reasons { // what the better choice had for it
 			said := slices.ContainsFunc(f.Reasons, func(x Reason) bool { return x.Code == r.Code })
-			if len(f.Reasons) < 2 && !said {
+			if len(f.Reasons) < 2 && !said && !rules[r.Code] {
 				f.Reasons = append(f.Reasons, r)
 			}
 		}
@@ -112,6 +112,9 @@ func (s *study) judgeCard(c, advised tarot.Card) verdict {
 	v.loss = s.gap(v.limit, nil, func(options []ai.Option) (float64, float64) {
 		return cardValue(options, c), cardValue(options, advised)
 	})
+	if f.reckless(c) && 3*f.left > (tarot.Rules{Players: s.o.Players}).HandSize() {
+		v.loss = max(v.loss, v.limit) // a mistake by principle, even if it often goes unpunished
+	}
 	v.praise = s.subtle(c) && fault(v.pros) >= 1.8 && fault(v.cons) < faulty
 	return v
 }
@@ -150,11 +153,16 @@ func (s *study) judgeBid(b, advised tarot.Bid) verdict {
 	}
 	v := verdict{limit: badBid}
 	mine := find(s.options, b)
-	v.pros = append(handIdeas(s.o, b != tarot.Pass), s.bidIdeas(mine)...)
-	if b != advised {
-		if b >= tarot.Garde && b < advised {
-			v.limit *= 2 // daring less than possible, with a Garde already, is no big fault
+	v.pros = s.bidReasons(mine)
+	if b >= tarot.Garde && b < s.boldest() {
+		// Daring less than possible, with a Garde already, is no fault at all.
+		v.limit = math.Inf(1)
+		if v.praise = mine.Win >= 0.6; v.praise {
+			v.pros = append(v.pros, say("couldDare", 3, "bid", s.boldest()))
 		}
+		return v
+	}
+	if b != advised {
 		v.loss = s.gap(v.limit, nil, func(options []ai.Option) (float64, float64) {
 			return find(options, b).Value, find(options, advised).Value
 		})

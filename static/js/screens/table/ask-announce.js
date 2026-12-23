@@ -26,14 +26,14 @@ export function createHandful(view) {
   const options = ['', ...view.poignees];
   const buttons = options.map((name) => h('button', {
     type: 'button', 'aria-pressed': String(name === level),
-    onClick: () => {
-      play('tick');
-      level = name;
-      buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i] === level)));
-    },
+    onClick: () => { play('tick'); choose(name); },
   }, name ? t('table.handful.show', { name: t(`rules.handful.${name}`), points: BONUS[name] }) : t('table.handful.none'))); // i18n: rules.handful.*
+  const choose = (name) => {
+    level = name;
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i] === level)));
+  };
   const el = h('div', { class: 'tb-ask tb-ask-handful' },
     h('div', { title: t('table.handful.text') }, h('h2', null, t('table.handful.title')), h('p', null, t('table.handful.text'))),
     h('div', { class: 'segmented', role: 'group', 'aria-label': t('table.handful.title') }, buttons));
-  return { el, get level() { return level; }, suggest() {} };
+  return { el, get level() { return level; }, suggest() {}, save: () => level, load: choose };
 }

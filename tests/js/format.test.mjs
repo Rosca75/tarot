@@ -29,7 +29,7 @@ test('interpolation, language change and listeners', () => {
   assert.equal(t('card.of', { rank: 'Queen', suit: 'hearts' }), 'Queen of hearts');
   setLanguage('de-DE');
   assert.equal(getLanguage(), 'de');
-  assert.equal(t('card.of', { rank: 'Dame', suit: 'Herz' }), 'Herz Dame');
+  assert.equal(t('card.of', { rank: 'Dame', suit: 'Herz' }), 'Herz-Dame');
   assert.equal(t('card.trump', {}), 'Trumpf {n}');
   setLanguage('de');
   off();

@@ -2,26 +2,31 @@
 // to their new place, so one always sees where a card went.
 import { h } from '../../ui/dom.js';
 import { t } from '../../i18n/index.js';
-import { animate } from '../../fx/anim.js';
+import { animate, stagger } from '../../fx/anim.js';
 import { cardEl, groupOf, nameOf } from './cards.js';
 import { fan } from './layout.js';
 
 const MARGIN = 14;
 
-export function createHand({ onPick, layer }) {
+export function createHand({ onPick }) {
   const el = h('div', { class: 'tb-hand', role: 'group', 'aria-label': t('table.hand') });
   const cards = new Map(); // id → element
   let order = [];
   let cardW = 100;
   let focused = null; // card that keeps the keyboard place
-  let reasonBox = null;
 
-  function place() {
+  /** Moves every card to its place in the fan. The new ones appear there at once: sliding in from
+   *  the left edge would add up with the flight that brings them (dog, card taken back). */
+  function place(fresh) {
+    for (const c of fresh) c.style.transition = 'none';
     const spots = fan(order.map(groupOf), el.clientWidth - 2 * MARGIN, cardW);
     order.forEach((id, i) => {
       const { x, y, angle } = spots[i];
       cards.get(id).style.transform = `translate(${(x + MARGIN).toFixed(1)}px, ${y.toFixed(1)}px) rotate(${angle.toFixed(2)}deg)`;
     });
+    if (!fresh.length) return;
+    el.getBoundingClientRect(); // takes the places into account before transitions come back
+    for (const c of fresh) c.style.transition = '';
   }
 
   function make(id, faceDown) {
@@ -48,13 +53,20 @@ export function createHand({ onPick, layer }) {
     c.setAttribute('aria-disabled', String(!allowed));
   }
 
+  /** The card that takes the place of the focused one, so that the keyboard does not start again. */
+  function neighbour(wanted) {
+    const at = order.indexOf(focused);
+    return order.slice(at + 1).find((id) => wanted.has(id)) || order.slice(0, Math.max(at, 0)).reverse().find((id) => wanted.has(id)) || null;
+  }
+
   /** cards: ids in display order; legal, selected, suggested: Sets (legal null = nothing to do now). */
   function render({ cards: ids, width, faceDown = false, ...look }) {
     if (width) cardW = width;
-    hideReason();
     const wanted = new Set(ids);
+    const held = el.contains(document.activeElement); // before the focused card may leave
+    if (focused && !wanted.has(focused)) focused = neighbour(wanted);
     for (const [id, c] of cards) if (!wanted.has(id)) { c.remove(); cards.delete(id); }
-    const held = el.contains(document.activeElement);
+    const fresh = ids.filter((id) => !cards.has(id));
     order = [...ids];
     let before = null; // keep the DOM order equal to the visual one without moving nodes needlessly
     for (const id of ids) {
@@ -64,7 +76,7 @@ export function createHand({ onPick, layer }) {
       dress(id, look);
     }
     el.classList.toggle('is-active', Boolean(look.legal));
-    place();
+    place(fresh.map((id) => cards.get(id)));
     roving();
     if (held && !el.contains(document.activeElement)) focus();
   }
@@ -84,38 +96,26 @@ export function createHand({ onPick, layer }) {
     return true;
   }
 
-  /** Nothing to choose any more: the cards lie flat again. */
-  function rest() {
-    hideReason();
+  /** Nothing to choose any more: the cards lie flat again, except the one just played (`up`). */
+  function rest(up) {
     el.classList.remove('is-active');
-    for (const c of cards.values()) c.classList.remove('is-legal', 'is-blocked', 'is-selected', 'is-suggested');
+    for (const [id, c] of cards) {
+      c.classList.remove('is-legal', 'is-blocked', 'is-selected', 'is-suggested');
+      c.classList.toggle('is-selected', id === up);
+    }
   }
 
-  function hideReason() { reasonBox?.remove(); reasonBox = null; }
-
-  /** The card says no: a short shake and the reason just above it. */
-  function refuse(id, message) {
-    const c = cards.get(id);
-    hideReason();
-    if (!c) return;
-    const rect = c.getBoundingClientRect();
-    const inner = c.querySelector('.card-inner');
-    animate(inner, [0, -6, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 340, easing: 'ease-out' });
-    const box = h('div', { class: 'tb-reason', role: 'alert' }, message);
-    layer.append(box);
-    const half = box.offsetWidth / 2;
-    const at = rect.left + Math.min(rect.width / 2, 24);
-    box.style.top = `${rect.top}px`;
-    const left = Math.min(layer.clientWidth - half - 10, Math.max(half + 10, at));
-    box.style.left = `${left}px`;
-    box.style.setProperty('--tip', `${Math.max(-half + 18, Math.min(half - 18, at - left))}px`);
-    reasonBox = box;
-    animate(box, [{ opacity: 0 }, { opacity: 1 }], 160);
-    setTimeout(() => { if (reasonBox === box) hideReason(); }, 4200);
+  /** The card says no with a short shake, and the ones that may be played give a little hop. */
+  function refuse(id) {
+    const inner = (c) => c.querySelector('.card-inner');
+    const no = cards.get(id);
+    if (no) animate(inner(no), [0, -6, 6, -4, 3, 0].map((x) => ({ transform: `translateX(${x}px)` })), { duration: 340, easing: 'ease-out' });
+    const yes = order.map((x) => cards.get(x)).filter((c) => c.classList.contains('is-legal'));
+    if (yes.length < order.length) stagger(yes.map(inner), [{ transform: 'none' }, { transform: 'translateY(-9%)' }, { transform: 'none' }], { step: 28, duration: 320 });
   }
 
   return {
-    el, render, move, focus, refuse, hideReason, rest,
+    el, render, move, focus, refuse, rest,
     get: (id) => cards.get(id),
     ids: () => [...order],
     rect: (id) => cards.get(id)?.getBoundingClientRect() || el.getBoundingClientRect(),

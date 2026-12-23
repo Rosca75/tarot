@@ -1,6 +1,6 @@
 // Card elements of the table and small helpers about cards and names. No rule is decided
 // here: Go says what is legal, this only draws and names things.
-import { cardBack, cardName, cardSvg, setIndexLetters } from '../../cards/index.js';
+import { cardBack, cardName, cardSvg } from '../../cards/index.js';
 import { characterNames } from '../../characters/index.js';
 import { state } from '../../state.js';
 import { h } from '../../ui/dom.js';
@@ -29,8 +29,7 @@ export function seatName(view, seat) {
   return s.isHuman ? state.settings.playerName || t('common.you') : characterNames[s.character] || s.name;
 }
 
-const label = () => t('card.excuse').replace(/^\S+[\s’]/, '');
-const front = (id) => `<span class="card-face card-front">${cardSvg(id, { fourColours: state.settings.fourColours, label: label() })}</span>`;
+const front = (id) => `<span class="card-face card-front">${cardSvg(id, { fourColours: state.settings.fourColours })}</span>`;
 const back = () => `<span class="card-face card-back">${cardBack()}</span>`;
 
 /** One card. tag 'button' for cards one can click; faceDown shows the back and can be flipped. */
@@ -54,9 +53,8 @@ export const backEl = (className = '') => h('div', {
 /** A light back for the small fans and flying packets: one shared background image. */
 export const miniBack = (props = {}) => h('span', { 'aria-hidden': 'true', ...props, class: ['tb-back', props.class] });
 
-/** Prepares what depends on the language and gives the root its shared card-back image. */
+/** Gives the root its shared card-back image. */
 export function prepareCards(root) {
-  setIndexLetters([11, 12, 13, 14].map((rank) => t(`card.index.${rank}`))); // i18n: card.index.*
   if (!root.style.getPropertyValue('--back-image')) {
     root.style.setProperty('--back-image', `url("data:image/svg+xml,${encodeURIComponent(cardBack())}")`);
   }

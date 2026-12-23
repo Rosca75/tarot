@@ -46,6 +46,7 @@ func playMatch(t *testing.T, cfg Config, resume bool, seen map[string]int) *Matc
 		}
 		v := m.View()
 		checkNoLeak(t, m, v, events)
+		checkOudlers(t, v)
 		act := script(rng, v)
 		var copyOf *Match
 		if resume {
@@ -77,6 +78,26 @@ func playMatch(t *testing.T, cfg Config, resume bool, seen map[string]int) *Matc
 	checkNoLeak(t, m, m.View(), events)
 	checkFinal(t, m, cfg)
 	return m
+}
+
+// checkOudlers verifies the count of oudlers shown with the contract.
+func checkOudlers(t *testing.T, v View) {
+	t.Helper()
+	c := v.Contract
+	if c == nil {
+		return
+	}
+	won, lost := tarot.SetOf(c.Won...), tarot.SetOf(c.Lost...)
+	if c.Target != tarot.Target(won.Len()) || !won.Intersect(lost).IsEmpty() {
+		t.Fatalf("oudlers of the contract: %s", dump(c))
+	}
+	// A dog that stays hidden may hold an oudler: it is only counted in the result.
+	if v.Result != nil && !tarot.SetOf(v.Result.Oudlers...).Contains(won) {
+		t.Fatalf("oudlers %s, the result says %s", dump(c), dump(v.Result.Oudlers))
+	}
+	if v.Result != nil && won.Union(lost).Union(tarot.SetOf(v.Result.Dog...)).Intersect(tarot.SetOf(tarot.Petit, tarot.TwentyOne, tarot.Excuse)).Len() != 3 {
+		t.Fatalf("an oudler is missing: %s", dump(v))
+	}
 }
 
 // checkFinal verifies the scores of a finished match.

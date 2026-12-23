@@ -24,7 +24,7 @@ export default {
   'menu.hello.dusk.name': 'Bonsoir {name} ! Il reste une place.',
   'menu.hello.night': 'Bonsoir ! Une dernière donne ?',
   'menu.hello.night.name': 'Bonsoir {name} ! Une dernière donne ?',
-  'menu.hello.save': 'Votre partie vous attend.',
+  'menu.hello.save': 'Ta partie t’attend.',
   // What the regulars say when they are clicked
   'menu.pixel.1': 'Aïe ! Un clic suffit.',
   'menu.pixel.2': 'Double-clic ? Je ne suis pas ce genre de souris.',
@@ -46,7 +46,7 @@ export default {
   'setup.players': 'Joueurs',
   'setup.players.3': '24 cartes chacun. Le preneur joue seul contre deux.',
   'setup.players.4': 'Le jeu classique. 18 cartes, le preneur seul contre trois.',
-  'setup.players.5': '15 cartes. Le preneur appelle un roi : son partenaire reste secret.',
+  'setup.players.5': '15 cartes. Le preneur appelle un Roi : son partenaire reste secret.',
   'setup.level': 'Niveau des adversaires',
   'setup.deals': 'Nombre de donnes',
   'setup.endless': 'Sans fin',

@@ -149,6 +149,7 @@ func Recommend(o tarot.Observation, options []Option) int                  // in
 - Discarding: about ten good discards (`Cards`), not all of them. To judge the player's own discard with the others:
   `EvaluateDiscard(o, theirs, budget, rng)`, whose first option is `theirs`. An extra option with `Chelem` true appears when
   a slam is likely. Announcing: two options, `Chelem` false and true.
+- A panic in the threads of a simulation comes back in the goroutine of the caller, which can recover it.
 - **Do not simply take the highest `Value`.** `Recommend` is the advice to give: it starts from the natural option (level 3's)
   and leaves it only when another one is better almost surely; it also avoids moves that no person would understand. After
   `EvaluateDiscard`, `Recommend` returns 0 unless another discard is clearly better than theirs.
@@ -167,6 +168,14 @@ func New(rng *rand.Rand) *Coach
 func (c *Coach) Suggest(o tarot.Observation) Hint
 func (c *Coach) Review(before tarot.Observation, a Action) Feedback
 ```
+The coach starts from `ai.Evaluate`, but it teaches, so some principles come before the figures:
+- **The Petit** is never advised where an opponent can take it, unless there is no other trump (or no other card to lead) or
+  two tricks are left. Opening a trick with it is a mistake during the first two thirds of the deal, whatever the simulations say.
+- **A good card on the king** of an opponent, when only a ruff could take the trick back and a small card would do, is judged
+  strictly (`gaveMaster`).
+- **Bids** (`prudent`): a Garde sans or contre needs 96 % of chances, a Garde 55 %, a Petite 47 %. A Garde is never called a mistake
+  because the hand was worth more; `couldDare` says so. The hands of lesson 9 are tested against the coach.
+- **Reasons** never argue against the advice, and never recall a rule (`mustFollow`…) when there is something else to say.
 
 ### internal/game
 The match: who sits where, successive deals, scores, statistics, conversion of the engine's state into `View` and
@@ -175,7 +184,13 @@ The match: who sits where, successive deals, scores, statistics, conversion of t
 ### internal/store
 Atomic JSON files in `os.UserConfigDir()/Tarot/` : `settings.json`, `stats.json`, `save.json`.
 A corrupt file never prevents startup (renamed `.bad`, defaults used). Path overridable with
-`TAROT_DATA_DIR` for tests.
+`TAROT_DATA_DIR` for tests. The store tells "no file" from "a file that cannot be read now" (antivirus, backup…):
+- each operation is tried five times in 160 ms (once only for a file that has already resisted);
+- settings and statistics stay in memory once read;
+- `ChangeStats(func(*Stats))` keeps the changes that could not be written and applies them to the real file as soon as it
+  can be read and written again (`FlushStats`, after every step). Unread statistics are never overwritten;
+- settings that could not be read are kept as `.bad` before new ones replace them;
+- `Healthy()` is false while something cannot be read or saved. A save that cannot be deleted is emptied.
 
 ## 3. App methods (JS bridge)
 
@@ -183,7 +198,7 @@ All return a value, never reject for a rule error: `Update.error` holds the code
 
 | Method | Returns |
 |---|---|
-| `Bootstrap()` | `{version, settings, stats, hasSave, locale}` (`locale`: OS language guess `fr/en/de/es`) |
+| `Bootstrap()` | `{version, settings, stats, hasSave, locale, storageOk}` (`locale`: display language of the OS, one of `fr/en/de/es`) |
 | `SaveSettings(settings)` | the settings, sanitised |
 | `NewGame(config)` | `Update` |
 | `ResumeGame()` | `Update` |
@@ -202,7 +217,8 @@ Settings { language:'fr'|'en'|'de'|'es', sound:boolean, volume:0..1, speed:'slow
            lessonsDone:string[], lastConfig:Config|null }   // "" language = follow the system (Bootstrap.locale)
 Config   { players:3|4|5, level:1|2|3|4, deals:number /* 0 = endless */, coach:boolean, seed?:number }
 
-Update   { error:string, events:Event[], view:View, feedback:Feedback|null }
+Update   { error:string, events:Event[], view:View, feedback:Feedback|null,
+           unsaved:boolean }                              // the game or the statistics cannot be saved for now; say it once
 
 View {
   gameId:string, config:Config, version:number,          // version grows with each change
@@ -217,7 +233,9 @@ View {
   legalBids:string[], callable:Card[],
   discard:{count:number, allowed:Card[]}|null,
   poignees:string[],           // available to the human right now
-  contract:{bid:string, taker:number, called:Card|null, chelem:boolean}|null,
+  contract:{bid:string, taker:number, called:Card|null, chelem:boolean, multiplier:number,
+            won:Card[], lost:Card[], target:Half}|null,  // oudlers won and lost by the attack in the finished tricks (public),
+                                                         // points it needs for now; only the taker's while the partner is secret
   dog:{count:number, cards:Card[]|null, location:'table'|'taker'|'defence'|'none'},
   trick:{number:number, total:number, leader:number, plays:[{seat,card}], winning:number /* seat, -1 */},
   lastTrick:{leader, plays, winner}|null,
@@ -254,7 +272,7 @@ Stats    { version:1, totals:StatLine, tables:TableStats[] }   // tables: only t
 TableStats = StatLine & { players:3|4|5, level:1|2|3|4 }
 StatLine {
   deals:number, dealsWon:number,          // scored deals; won = the human's score for the deal is > 0
-  matches:number, matchesWon:number,      // finished matches (an endless one counts when abandoned); won = first or tied first
+  matches:number, matchesWon:number,      // finished matches (an endless one counts when abandoned or replaced); won = first or tied first
   contracts:{ petite:Tally, garde:Tally, gardeSans:Tally, gardeContre:Tally },  // the human as taker
   partner:Tally,                          // the human as the called partner (5 players)
   defence:Tally,                          // the human in defence; made = the contract was defeated
@@ -290,9 +308,9 @@ i18n/{fr,en,de,es}/{common,menu,table,coach,lessons,rules}.js   export default {
 cards/index.js    cardSvg(id,{fourColours}) → SVG string (cached); cardBack(); cardName(id) → localised name
 cards/{pips,courts,trumps-*,excuse,frame}.js
 characters/index.js  characterSvg(id, mood) moods: idle|happy|sad|thinking ; mouse = mascot
-fx/sound.js       play(name) – WebAudio synthesised, never throws
+fx/sound.js       play(name, {value, mine}) – WebAudio synthesised, never throws
 fx/anim.js        animate(), flyTo(), stagger(), confetti(), wait() – speed-aware, reduced-motion-aware
-ui/               dom.js (h() helper, focus trap), dialog.js, toast.js, plaque.js
+ui/               dom.js (h() helper, focus trap), dialog.js, toast.js, plaque.js, storage.js (warns when nothing can be saved)
 screens/menu/     launch menu, new-game setup
 screens/table/    the game table: one file per zone + controller.js (update loop) + events.js (animations)
 screens/learn/    lessons

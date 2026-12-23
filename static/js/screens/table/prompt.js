@@ -3,6 +3,7 @@
 // the question changes, so a choice in progress is never lost.
 import { h } from '../../ui/dom.js';
 import { animate } from '../../fx/anim.js';
+import { isDialogOpen } from '../../ui/dialog.js';
 import { createBidding } from './ask-bid.js';
 import { createCall } from './ask-call.js';
 import { createDiscard } from './ask-discard.js';
@@ -31,7 +32,14 @@ export function createPrompt(context) {
     el.dataset.kind = current ? view.awaiting : '';
     if (!current) return;
     animate(current.el, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 220);
-    current.focus?.();
+    focus();
+  }
+
+  /** Never takes the keyboard from a dialog: the stage calls it again once the dialog is closed. */
+  function focus() {
+    if (!current?.focus || isDialogOpen()) return false;
+    current.focus();
+    return true;
   }
 
   /** Left and right arrows move among the choices. Returns false if the hand should move. */
@@ -44,5 +52,9 @@ export function createPrompt(context) {
     return true;
   }
 
-  return { el, render, move, get current() { return current; }, reset: () => { key = ''; current = null; el.hidden = true; el.replaceChildren(); } };
+  return {
+    el, render, move, focus,
+    get current() { return current; },
+    reset: () => { key = ''; current = null; el.hidden = true; el.replaceChildren(); },
+  };
 }

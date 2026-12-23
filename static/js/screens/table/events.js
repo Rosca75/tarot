@@ -1,12 +1,13 @@
 // One animation per event sent by Go. Handlers only show what happened: whatever they do or
 // fail to do, the stage is redrawn from the view afterwards.
 import { t } from '../../i18n/index.js';
-import { animate, flyFrom, flyTo } from '../../fx/anim.js';
+import { animate, confetti, flyFrom, flyTo } from '../../fx/anim.js';
 import { play } from '../../fx/sound.js';
-import { nameOf, seatName } from './cards.js';
+import { isTrump, nameOf, rankOf, seatName } from './cards.js';
 import { dealCards } from './deal.js';
 import { trickWon } from './trick-end.js';
 import { bidText, sayText } from './say.js';
+import { ours } from './sides.js';
 
 const talk = ({ stage }, seat, text, options = {}) => stage.seats[seat].say(text, { scope: stage.scope, ...options });
 const mood = ({ stage, view }, seat, name) => stage.seats[seat].setMood(view.seats[seat].character, name);
@@ -33,13 +34,18 @@ async function petitSec(ctx, { seat }) {
 
 async function bid(ctx, { seat, bid: name }) {
   if (name === 'pass') play('select'); else play('bid');
+  // The answer is on the plate at once, and nobody else is thinking yet.
+  ctx.stage.renderSeats({ ...ctx.view, phase: 'bidding', taker: -1, turn: -1 });
   talk(ctx, seat, bidText(name), { tone: name === 'pass' ? 'pass' : 'bid', hold: 1700 });
   await ctx.pace(name === 'pass' ? 420 : 700);
 }
 
+const calm = ({ stage, view }) => stage.renderSeats({ ...view, turn: -1 }); // roles, and nobody thinking
+
 const allPass = (ctx) => ctx.stage.shout.during({ word: t('table.shout.allPass'), text: t('table.shout.allPass.text'), tone: 'porcelain', scope: ctx.scope }, 1900, ctx.pace);
 
 async function contract(ctx, { seat, bid: name }) {
+  calm(ctx);
   mood(ctx, seat, 'happy');
   ctx.stage.seats[seat].pulse();
   ctx.stage.renderBars(ctx.view); // the contract appears at the top at the same time
@@ -51,6 +57,7 @@ async function contract(ctx, { seat, bid: name }) {
 
 async function call(ctx, { seat, card }) {
   play('flip');
+  calm(ctx);
   await ctx.stage.shout.during({
     text: seat === 0 ? t('table.shout.call.me', { card: nameOf(card) }) : t('table.shout.call', { name: seatName(ctx.view, seat), card: nameOf(card) }), cards: [card], scope: ctx.scope,
   }, 2000, ctx.pace);
@@ -102,11 +109,18 @@ async function poignee(ctx, { seat, level, cards }) {
 
 async function playCard({ stage, view, scope }, { seat, card }) {
   const from = seat === 0 ? stage.hand.rect(card) : stage.seats[seat].rect();
-  const el = stage.trick.add(seat, card, view.config.players);
+  const el = stage.trick.add(seat, card, view.config.players, seat === view.trick.leader);
   if (seat === 0) stage.renderHand(view);
   else stage.seats[seat].setCount(view.seats[seat].cardCount);
   play('play');
   await flyFrom(el, from, { duration: seat === 0 ? 280 : 360, scope });
+  if (isTrump(card) && rankOf(card) >= 19 && !scope.cancelled) thump(stage, rankOf(card) === 21 ? 7 : 4);
+}
+
+/** A great trump makes the whole trick jump. Does not hold up the game. */
+function thump(stage, height) {
+  play('thump');
+  animate(stage.trick.el, [0, height, -height / 2, height / 4, 0].map((y) => ({ transform: `translateY(${y}px)` })), { duration: 260, easing: 'ease-out' });
 }
 
 function partnerText(view, seat) {
@@ -119,22 +133,27 @@ function partnerText(view, seat) {
 async function partnerRevealed(ctx, { seat }) {
   const { stage, view, scope, pace } = ctx;
   play('bid');
+  calm(ctx); // the "?" turn into roles first
+  for (const s of stage.seats) s.pop();
   mood(ctx, seat, 'happy');
   stage.seats[seat].pulse();
   stage.seats[view.taker].pulse();
+  const { called } = view.contract;
+  const played = stage.trick.all().find((c) => c.dataset.card === called);
   await stage.shout.during({
-    word: t('table.shout.partner'), tone: 'porcelain', scope,
-    text: partnerText(view, seat),
-  }, 1900, pace);
+    word: t('table.shout.partner'), tone: ours(view, seat) ? 'lamp' : 'porcelain', text: partnerText(view, seat), scope,
+    ...(played ? { cards: [called], from: { [called]: played.getBoundingClientRect() } } : {}),
+  }, 2100, pace);
   if (seat !== 0) talk(ctx, seat, sayText('partner'), { hold: 2400 });
 }
 
 const excuseKept = (ctx, { seat }) => { if (seat !== 0) talk(ctx, seat, sayText('excuse')); };
 
 async function petitAuBout(ctx, { seat }) {
-  play('win');
+  const lost = ours(ctx.view, seat) === false;
+  play(lost ? 'petitCaught' : 'gain');
   mood(ctx, seat, 'happy');
-  await ctx.stage.shout.during({ word: t('table.shout.petitAuBout'), text: seat === 0 ? t('table.shout.petitAuBout.me') : t('table.shout.petitAuBout.text', { name: seatName(ctx.view, seat) }), scope: ctx.scope }, 1700, ctx.pace);
+  await ctx.stage.shout.during({ word: t('table.shout.petitAuBout'), tone: lost ? 'awning' : 'lamp', text: seat === 0 ? t('table.shout.petitAuBout.me') : t('table.shout.petitAuBout.text', { name: seatName(ctx.view, seat) }), scope: ctx.scope }, 1700, ctx.pace);
 }
 
 async function dealScored(ctx) {
@@ -142,6 +161,7 @@ async function dealScored(ctx) {
   if (!r) return;
   if (r.chelem.made) {
     play('slam');
+    if (r.scores[0] > 0) confetti({ scope: ctx.stage.scope });
     await ctx.stage.shout.during({ word: t('table.shout.slam'), scope: ctx.scope }, 1600, ctx.pace);
   } else await ctx.pace(450);
   ctx.stage.openResult(ctx.view, { fresh: true });

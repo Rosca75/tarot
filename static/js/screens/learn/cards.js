@@ -6,7 +6,7 @@ import { t } from '../../i18n/index.js';
 import { animate } from '../../fx/anim.js';
 import { nameOf } from './text.js';
 
-const svgOf = (id) => cardSvg(id, { fourColours: state.settings.fourColours, label: t('card.excuse').replace(/^\S+[\s’]/, '') });
+const svgOf = (id) => cardSvg(id, { fourColours: state.settings.fourColours });
 const face = (svg, side) => `<span class="card-face card-${side}">${svg}</span>`;
 
 /** A card. With onPick it is a button; otherwise a picture with a name. */

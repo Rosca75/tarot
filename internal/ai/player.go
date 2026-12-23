@@ -25,7 +25,7 @@ var amateur = skill{
 	slip:     [3]float64{0, 0.25, 0.25},
 	slack:    2,
 	misjudge: 9,
-	bids:     [3]ladder{{0, -14, -4, 18, 28}, {0, -10, -1, 20, 28}, {0, -14, -5, 18, 27}},
+	bids:     [3]ladder{{0, -14, -4, 18, 28}, {0, -10, -1, 20, 28}, {0, -14, -5, 28, 45}},
 	keepSlip: 4,
 	handful:  0.45,
 }
@@ -49,11 +49,7 @@ func (p *player) blur(size float64) float64 {
 }
 
 func (p *player) Bid(o tarot.Observation) tarot.Bid {
-	above := tarot.Pass
-	for _, b := range o.Bids {
-		above = max(above, b.Bid)
-	}
-	return p.skill.bids[o.Players-3].bidFrom(o.Hand, o.Players, above, p.blur(p.skill.misjudge))
+	return p.skill.bids[o.Players-3].choose(&o, p.blur(p.skill.misjudge))
 }
 
 func (p *player) Call(o tarot.Observation) tarot.Card {
@@ -133,13 +129,16 @@ func (p *player) pick(v *view) tarot.Card {
 // sensible removes the cards that nobody would play after a few evenings of
 // practice. The learnt weights avoid them nearly always; this makes it certain.
 func (v *view) sensible() tarot.CardSet {
-	if v.table.led == tarot.ExcuseSuit || !v.mem.called {
+	if v.table.led == tarot.ExcuseSuit {
+		return v.sensibleLead()
+	}
+	if !v.mem.called && v.role != rolePartner { // the partner knows the sides from the start
 		return v.legal
 	}
 	// wasted: big cards on a trick that is lost for sure. The Petit is an
 	// exception near the end, when it could cost the final bonus.
 	// stingy and gifts: small cards, and court cards that are not masters, on a
-	// trick that is ours for sure.
+	// trick that is ours for sure. A master goes too when its suit is being ruffed.
 	var wasted, cheap, stingy, gifts tarot.CardSet
 	for rest := v.legal.Minus(tarot.SetOf(tarot.Excuse)); !rest.IsEmpty(); {
 		c := rest.Pop()
@@ -148,11 +147,11 @@ func (v *view) sensible() tarot.CardSet {
 		switch {
 		case ours < 0.01 && small:
 			cheap.Add(c)
-		case ours < 0.01 && c.Value() >= 7 && (c != tarot.Petit || v.left > 3):
+		case ours < 0.01 && !small && (c != tarot.Petit || v.left > 3):
 			wasted.Add(c)
 		case ours > 0.99 && small && !c.IsTrump():
 			stingy.Add(c)
-		case ours > 0.99 && !small && !c.IsTrump() && v.above(c) > 0:
+		case ours > 0.99 && !small && !c.IsTrump() && (v.above(c) > 0 || v.table.best.IsTrump() && c.Suit() == v.table.led):
 			gifts.Add(c)
 		}
 	}
@@ -163,6 +162,16 @@ func (v *view) sensible() tarot.CardSet {
 		return v.legal.Minus(stingy)
 	}
 	return v.legal
+}
+
+// sensibleLead refuses to open a trick with the Petit while a higher trump may
+// still take it. In the last three tricks it may be its best chance.
+func (v *view) sensibleLead() tarot.CardSet {
+	others := v.legal.Minus(tarot.SetOf(tarot.Petit, tarot.Excuse))
+	if v.left <= 3 || others.IsEmpty() || v.above(tarot.Petit) == 0 {
+		return v.legal
+	}
+	return v.legal.Minus(tarot.SetOf(tarot.Petit))
 }
 
 // handful decides whether to show a handful. Its bonus goes to the side that

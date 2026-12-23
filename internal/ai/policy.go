@@ -110,9 +110,14 @@ func (v *view) score(c tarot.Card, w *features) float32 {
 //     trumps in chorus: it worked between them, but no human partner would
 //     understand it;
 //   - nobody risks the Petit when it has more than one chance in five of being
-//     lost, until the last tricks, when keeping it is a risk as well.
+//     lost, until the last tricks, when keeping it is a risk as well;
+//   - an opponent's Petit on the table is worth the trump that is sure to catch
+//     it. Players hardly ever put it there, so the learning never saw it, and the
+//     simulations of level 4 believed that leading the Petit was safe.
 func (v *view) principle(c tarot.Card, f *features) float32 {
 	switch {
+	case v.table.petit >= 0 && v.friend[v.table.petit] < 0.5:
+		return 4 * f[fTrickWon] * 20 / float32(v.table.points) // 4 × chance that my side wins
 	case c == v.drive:
 		return 3
 	case v.shy && c.IsTrump(), c == tarot.Petit && v.left > 3 && f[fPetitLost] > 0.2:

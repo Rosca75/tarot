@@ -127,7 +127,13 @@ func (s *tallyOf) lead() (gain, doubt float64) {
 func (r *search) run(begin, end int) {
 	var next, done atomic.Int64
 	next.Store(int64(begin))
+	var crash atomic.Pointer[any] // the first panic of a goroutine
 	work := func() {
+		defer func() {
+			if p := recover(); p != nil {
+				crash.CompareAndSwap(nil, &p)
+			}
+		}()
 		for {
 			i := next.Add(1) - 1
 			// The very first block is always played: there must be an answer.
@@ -145,6 +151,11 @@ func (r *search) run(begin, end int) {
 		wg.Go(work)
 	}
 	wg.Wait()
+	// A panic in a goroutine would close the whole application. In the goroutine of
+	// the caller, the game can catch it and play another card (see game.protect).
+	if p := crash.Load(); p != nil {
+		panic(*p)
+	}
 	for i := range r.sums {
 		if !r.sums[i].out {
 			r.sums[i].worlds += done.Load()

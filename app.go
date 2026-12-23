@@ -47,6 +47,8 @@ type BootInfo struct {
 	Stats    store.Stats    `json:"stats"`
 	HasSave  bool           `json:"hasSave"`
 	Locale   string         `json:"locale"` // fr, en, de or es, guessed from the system
+	// StorageOK is false when something could not be read or saved (see Update.unsaved).
+	StorageOK bool `json:"storageOk"`
 }
 
 // NewApp creates the App with its data in dataDir ("" for the default place).
@@ -71,10 +73,12 @@ func (a *App) locked() func() {
 // Bootstrap returns everything needed to draw the first screen.
 func (a *App) Bootstrap() BootInfo {
 	defer a.locked()()
-	return BootInfo{
+	info := BootInfo{
 		Version: version, Settings: a.session.Settings(), Stats: a.session.Stats(),
 		HasSave: a.session.HasSave(), Locale: systemLocale(),
 	}
+	info.StorageOK = a.session.StorageOK() // once everything has been read
+	return info
 }
 
 // SaveSettings stores the settings and returns them, sanitised.

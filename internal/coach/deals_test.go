@@ -130,7 +130,6 @@ func TestBidAdvice(t *testing.T) {
 	if got := s.prudent(s.options[2]).Bid; got != tarot.Garde {
 		t.Errorf("prudent: %v", got)
 	}
-
 }
 
 func TestBidReview(t *testing.T) {

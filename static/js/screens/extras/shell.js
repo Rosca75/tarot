@@ -3,15 +3,9 @@
 import { h, createCleanup } from '../../ui/dom.js';
 import { plaque } from '../../ui/plaque.js';
 import { t, onLanguageChange } from '../../i18n/index.js';
-import { setIndexLetters } from '../../cards/index.js';
 import { navigate } from '../../app.js';
 
 export const goBack = () => navigate('menu');
-
-/** The corner letters of the courts follow the language (V C D R, J C Q K…). */
-export function syncCourtLetters() {
-  setIndexLetters([t('card.index.11'), t('card.index.12'), t('card.index.13'), t('card.index.14')]);
-}
 
 function header(title) {
   return h('header', { class: 'x-head' },
@@ -33,12 +27,15 @@ export function screen({ title, render }) {
     const scrolled = root.querySelector('.x-scroll')?.scrollTop || 0;
     const focused = root.contains(document.activeElement) ? document.activeElement.dataset.focus : null;
     inner.run();
-    syncCourtLetters();
     const body = h('div', { class: 'x-body' });
     root.replaceChildren(header(title()), body);
     render(body, inner);
     const scroller = root.querySelector('.x-scroll');
-    if (scroller) scroller.scrollTop = scrolled;
+    if (scroller) {
+      scroller.tabIndex = 0; // the keyboard scrolls the page, not the frame around it
+      scroller.dataset.focus = 'page';
+      scroller.scrollTop = scrolled;
+    }
     if (focused) root.querySelector(`[data-focus="${focused}"]`)?.focus({ preventScroll: true });
   }
 
@@ -47,6 +44,8 @@ export function screen({ title, render }) {
       root = el;
       cleanup.add(onLanguageChange(draw));
       draw();
+      // Arrows and PageDown work as soon as the screen opens.
+      if (!root.contains(document.activeElement)) root.querySelector('.x-scroll')?.focus({ preventScroll: true });
     },
     unmount() {
       inner.run();

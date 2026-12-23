@@ -2,6 +2,19 @@
 import { t } from '../../i18n/index.js';
 import { rankOf, seatName } from './cards.js';
 
+/** Why a card is refused, with the suit or the trump concerned. Go gives the reason. */
+export function refusalText(view) {
+  const { plays } = view.trick;
+  const led = ledSuit(plays);
+  switch (view.blockedReason) {
+    case 'mustFollowSuit': return t('table.refuse.follow', { suit: t(`card.suit.${led}`) }); // i18n: card.suit.*
+    case 'mustTrump': return led === 'T' ? t('table.refuse.trumps') : t('table.refuse.ruff', { suit: t(`card.suit.${led}`) });
+    case 'mustOvertrump': return t('table.refuse.over', { n: highestTrump(plays) });
+    case 'calledSuitForbidden': return t('table.refuse.lead', { suit: t(`card.suit.${view.contract.called[0]}`) });
+    default: return t(`error.${view.blockedReason || 'unknown'}`); // i18n: error.*
+  }
+}
+
 /** Suit asked for in the trick: 'T' for trumps, null when nothing fixes it yet. */
 export function ledSuit(plays) {
   const first = plays.find((p) => p.card !== 'EX');

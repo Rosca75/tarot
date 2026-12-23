@@ -49,20 +49,23 @@ var catalogue = map[string]string{
 	"savePetit":   "player", // a partner's Petit is on the table
 	"petitHome":   "",       // the trick is ours: the Petit is safe in it
 	"keepPetit":   "",       // the Petit could be lost here: play another trump
+	"petitChance": "",       // last tricks: the Petit is in danger wherever it goes
 
 	// Playing: helping a partner, giving nothing away.
-	"feedSure":     "player",      // a partner has won this trick for sure: points
-	"feedLikely":   "player",      // a partner is winning, an opponent has yet to play
-	"letPartner":   "player",      // a partner plays later and may take the trick
-	"giveLittle":   "player",      // an opponent has won it for sure: smallest card
-	"cheapestLoss": "player",      // the same, when even the cheapest card is worth something
-	"keepHigh":     "best player", // that player could beat your high card: keep it
-	"excuseSaves":  "card",        // the Excuse spares a good card on a lost trick
-	"cannotBeat":   "card",        // no legal card beats the best one on the table
-	"excuseTrump":  "card",        // the Excuse spares a high trump
-	"excuseNow":    "",            // two tricks left: it would be lost in the last one
-	"excuseFree":   "",            // it costs nothing: it comes back
-	"excuseLead":   "",            // leading it: the next player sets the suit
+	"feedSure":      "player",      // a partner has won this trick for sure: points
+	"feedLikely":    "player",      // a partner is winning, an opponent has yet to play
+	"letPartner":    "player",      // a partner plays later and may take the trick: small card
+	"giveLittle":    "player",      // an opponent has won it for sure: smallest card
+	"riskLittle":    "",            // the trick is not decided: a worthless card
+	"nothingToGive": "",            // the same, with worthless cards only
+	"cheapestLoss":  "player",      // the same, when even the cheapest card is worth something
+	"keepHigh":      "best player", // that player could beat your high card: keep it
+	"excuseSaves":   "card",        // the Excuse spares a good card on a lost trick
+	"cannotBeat":    "card",        // no legal card beats the best one on the table
+	"excuseTrump":   "card",        // the Excuse spares a high trump
+	"excuseNow":     "",            // two tricks left: it would be lost in the last one
+	"excuseFree":    "",            // it costs nothing: it comes back
+	"excuseLead":    "",            // leading it: the next player sets the suit
 
 	// Playing: choosing what to lead.
 	"huntPetit":   "",            // a master trump may catch the Petit
@@ -91,6 +94,8 @@ var catalogue = map[string]string{
 	"alreadyBid":    "player bid",     // one would have to bid higher
 	"chance":        "bid percent",    // after that bid, how often the player's side wins
 	"chanceNone":    "bid",            // the same when it is less than 5 times out of 100
+	"evenChance":    "bid percent",    // about one chance in two, at the lowest stake
+	"couldDare":     "bid",            // after a Garde: the hand could stand an even higher bid
 	"skipDog":       "bid",            // strong enough to leave the dog hidden
 
 	// Calling (five players).
@@ -118,24 +123,25 @@ var catalogue = map[string]string{
 	"slamStakes":   "",        // +400 or -200
 
 	// After a mistake: what the principle was.
-	"excuseLate":    "",            // the Excuse is now lost in the last trick
-	"excuseWasted":  "",            // a small card would have done
-	"excuseLed":     "",            // leading it helps nobody
-	"petitRisked":   "",            // the Petit was played where it could be taken
-	"petitMissed":   "best",        // the Petit was there to be caught
-	"gavePoints":    "lost player", // a good card on a trick already lost
-	"exposed":       "lost player", // a good card that a later player could beat
-	"ruffedLead":    "suit player", // a good card led to a player who ruffs
-	"trumpTooHigh":  "best",        // a smaller trump did the same
-	"feedMissed":    "best",        // the trick was ours: it deserved points
-	"winMissed":     "best points", // the trick could be won for sure
-	"trumpLead":     "",            // a defender led trumps
-	"calledOwn":     "card",        // alone against four
-	"voidMissed":    "suit",        // another discard emptied that suit
-	"queenKept":     "card",        // a queen in danger stayed in hand
-	"marriageSplit": "suit",        // the queen was thrown, the king stays alone
-	"slamTooBold":   "percent",     // a slam was announced without the hand for it
-	"overbid":       "bid percent", // that contract seldom succeeds
+	"excuseLate":    "",                 // the Excuse is now lost in the last trick
+	"excuseWasted":  "",                 // a small card would have done
+	"excuseLed":     "",                 // leading it helps nobody
+	"petitRisked":   "",                 // the Petit was played where it could be taken
+	"petitMissed":   "best",             // the Petit was there to be caught
+	"gavePoints":    "lost player",      // a good card on a trick already lost
+	"gaveMaster":    "lost player card", // a good card on a trick that only a ruff can take back
+	"exposed":       "lost player",      // a good card that a later player could beat
+	"ruffedLead":    "suit player",      // a good card led to a player who ruffs
+	"trumpTooHigh":  "best",             // a smaller trump did the same
+	"feedMissed":    "best",             // the trick was ours: it deserved points
+	"winMissed":     "best points",      // the trick could be won for sure
+	"trumpLead":     "",                 // a defender led trumps
+	"calledOwn":     "card",             // alone against four
+	"voidMissed":    "suit",             // another discard emptied that suit
+	"queenKept":     "card",             // a queen in danger stayed in hand
+	"marriageSplit": "suit",             // the queen was thrown, the king stays alone
+	"slamTooBold":   "percent",          // a slam was announced without the hand for it
+	"overbid":       "bid percent",      // that contract seldom succeeds
 
 	// After a mistake: what it costs.
 	"cost": "points", // average loss, in points of the score

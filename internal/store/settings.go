@@ -115,17 +115,42 @@ func cleanLessons(ids []string) []string {
 	return out
 }
 
-// Settings reads the settings. Missing or damaged: the defaults.
+// Settings returns the settings. Missing or damaged: the defaults.
 func (s *Store) Settings() Settings {
-	v := DefaultSettings() // a field absent from the file keeps its default
-	if !s.read(settingsFile, &v) {
-		return DefaultSettings()
+	if s.settings == nil {
+		v := DefaultSettings() // a field absent from the file keeps its default
+		found, err := s.read(settingsFile, &v)
+		if err != nil {
+			return DefaultSettings() // not remembered: the file may be readable later
+		}
+		if !found {
+			v = DefaultSettings()
+		}
+		v = v.Sanitise()
+		s.settings = &v
 	}
-	return v.Sanitise()
+	return s.settings.clone()
+}
+
+// clone copies the settings, so that nobody changes those kept in memory.
+func (v Settings) clone() Settings {
+	v.LessonsDone = slices.Clone(v.LessonsDone)
+	if v.LastConfig != nil {
+		c := *v.LastConfig
+		v.LastConfig = &c
+	}
+	return v
 }
 
 // SaveSettings sanitises and writes the settings, and returns what was kept.
 func (s *Store) SaveSettings(v Settings) (Settings, error) {
 	v = v.Sanitise()
-	return v, s.write(settingsFile, v)
+	if s.settings == nil {
+		var old Settings
+		if _, err := s.read(settingsFile, &old); err != nil {
+			s.quarantine(settingsFile) // never seen: keep a copy of what was there
+		}
+	}
+	s.settings = &v
+	return v.clone(), s.write(settingsFile, v)
 }

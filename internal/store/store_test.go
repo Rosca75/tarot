@@ -35,14 +35,14 @@ func TestSettings(t *testing.T) {
 		*got.LastConfig != (Config{Players: 4, Level: 2, Deals: maxDeals}) {
 		t.Fatalf("not sanitised: %+v", got)
 	}
-	if !reflect.DeepEqual(s.Settings(), got) {
+	if !reflect.DeepEqual(New(s.Dir()).Settings(), got) {
 		t.Fatalf("read back %+v", s.Settings())
 	}
 	if v := (Settings{Volume: math.NaN()}).Sanitise().Volume; v != 0.7 {
 		t.Fatal("NaN volume", v)
 	}
 	os.WriteFile(filepath.Join(s.Dir(), "settings.json"), []byte(`{"language":"de"}`), 0o600)
-	if v := s.Settings(); v.Language != "de" || !v.Sound || v.Volume != 0.7 {
+	if v := New(s.Dir()).Settings(); v.Language != "de" || !v.Sound || v.Volume != 0.7 {
 		t.Fatalf("partial file: %+v", v)
 	}
 	if left, _ := filepath.Glob(filepath.Join(s.Dir(), "*.tmp")); len(left) > 0 {
@@ -93,10 +93,10 @@ func TestStats(t *testing.T) {
 	if len(st.Tables) != 2 || st.Tables[0].Players != 3 || st.Tables[1].Deals != 2 {
 		t.Fatalf("tables %+v", st.Tables)
 	}
-	if err := s.SaveStats(st); err != nil {
+	if err := s.ChangeStats(func(v *Stats) { *v = st }); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(s.Stats(), st) {
-		t.Fatalf("read back %+v", s.Stats())
+	if again := New(s.Dir()).Stats(); !reflect.DeepEqual(again, st) || !reflect.DeepEqual(s.Stats(), st) {
+		t.Fatalf("read back %+v", again)
 	}
 }

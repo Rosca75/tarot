@@ -3,8 +3,10 @@
 import { api } from './api.js';
 import { state, setState, applySettings, DEFAULT_SETTINGS } from './state.js';
 import { t, onLanguageChange } from './i18n/index.js';
+import { syncCardWords } from './cards/index.js';
 import { h, clear } from './ui/dom.js';
 import { plaque } from './ui/plaque.js';
+import { storageNotice } from './ui/storage.js';
 import { closeAllDialogs, isDialogOpen } from './ui/dialog.js';
 
 export const SCREENS = {
@@ -95,20 +97,25 @@ async function fontsReady() {
 
 async function boot() {
   document.addEventListener('keydown', onKey);
-  onLanguageChange(() => { document.title = t('app.title'); });
+  // Registered first, so that every screen redraws its cards with the new words.
+  onLanguageChange(() => { document.title = t('app.title'); syncCardWords(t); });
   const guess = (navigator.language || 'en').slice(0, 2);
   setState({ locale: guess });
   applySettings(DEFAULT_SETTINGS);
+  syncCardWords(t);
+  let storageOk = true;
   try {
     const [info] = await Promise.all([api.Bootstrap(), fontsReady()]);
     setState({ version: info.version, stats: info.stats, hasSave: Boolean(info.hasSave), locale: info.locale || guess });
     applySettings(info.settings);
+    storageOk = info.storageOk;
   } catch (err) {
     console.error('Bootstrap failed', err);
     showError(t('app.bootError'), t('common.retry'), () => location.reload());
     return;
   }
   await navigate('menu');
+  storageNotice(storageOk !== false);
 }
 
 boot();

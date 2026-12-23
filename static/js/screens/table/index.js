@@ -9,6 +9,7 @@ import { createScope } from '../../fx/anim.js';
 import { abandon, createController, openGame } from './controller.js';
 import { createStage } from './stage.js';
 import { bindKeys } from './keys.js';
+import { openContract } from './contract.js';
 import { openPause } from './pause.js';
 import { showLastTrick, showScores } from './scores.js';
 
@@ -21,12 +22,14 @@ function leave() { navigate('menu'); }
 
 /** The buttons of the table and of its panels. */
 function createActions(game, getStage) {
+  const refocus = () => getStage()?.refocus();
   const actions = {
     act: game.act, hint: game.hint, ready: game.ready, mustConfirm: game.mustConfirm, leave,
     nextDeal: () => game.act('nextDeal'),
-    scores: () => showScores(game.view()),
-    lastTrick: () => showLastTrick(game.view()),
-    menu: () => openPause(game.view, { leave, finish }),
+    scores: () => showScores(game.view()).result.then(refocus),
+    lastTrick: () => showLastTrick(game.view())?.result.then(refocus),
+    contract: () => openContract(game.view()).result.then(refocus),
+    menu: () => openPause(game.view, { leave, finish, over: game.over, closed: refocus }),
     playAgain: () => navigate('table', { config: { ...game.view().config } }),
   };
   async function finish() {
@@ -50,7 +53,7 @@ export async function mount(root, params = {}) {
   tidy.add(() => scope.cancel());
   let stage = null;
   const lost = () => { toast(t('table.noGame'), { tone: 'error' }); leave(); };
-  const game = createController({ scope, onLost: lost });
+  const game = createController({ scope, onLost: lost, onLeave: leave });
   const actions = createActions(game, () => stage);
   const build = (view) => {
     stage?.destroy();
@@ -65,7 +68,13 @@ export async function mount(root, params = {}) {
   if (scope.cancelled) return;
   if (first.error || !first.view.gameId) { lost(); return; }
 
-  tidy.add(onLanguageChange(() => { build(game.view()); game.attach(stage); }));
+  tidy.add(onLanguageChange(() => {
+    if (!stage) return; // still waiting for the first view
+    const kept = stage.memory();
+    build(game.view());
+    game.attach(stage);
+    stage.recall(kept);
+  }));
   tidy.on(root, 'click', (e) => { if (!e.target.closest('button:not(.card), input, a, .tb-overlay')) game.skip(); });
   tidy.add(bindKeys({ stage: () => stage, game, actions, isDialogOpen }));
   game.start(first, build).catch((err) => { console.error('table', err); if (!scope.cancelled) lost(); });

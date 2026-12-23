@@ -27,14 +27,51 @@ export function reasonTexts(reasons, view) {
   }).filter(Boolean);
 }
 
-/** One sentence for the advised action, "" if there is none. */
-export function actionText(hint) {
+/** One sentence for the advised action, "" if there is none. tense 'do': advice before playing;
+ *  'did': what the coach would have done, once the player has acted. */
+export function actionText(hint, tense = 'do') {
+  const say = (what, params) => t(`table.coach.${tense}.${what}`, params); // i18n: table.coach.did.*
   switch (hint?.kind) {
-    case 'bid': return !hint.bid ? '' : hint.bid === 'pass' ? t('table.coach.do.pass') : t('table.coach.do.bid', { bid: t(`bid.${hint.bid}`) });
-    case 'call': return hint.card ? t('table.coach.do.call', { card: nameOf(hint.card) }) : '';
-    case 'discard': return hint.cards?.length ? t('table.coach.do.discard', { cards: hint.cards.map(nameOf).join(', ') }) : '';
-    case 'announce': return hint.chelem ? t('table.coach.do.slam') : t('table.coach.do.noSlam');
-    case 'play': return hint.card ? t('table.coach.do.play', { card: nameOf(hint.card) }) : '';
+    case 'bid': return !hint.bid ? '' : hint.bid === 'pass' ? say('pass') : say('bid', { bid: t(`bid.${hint.bid}`) });
+    case 'call': return hint.card ? say('call', { card: nameOf(hint.card) }) : '';
+    case 'discard': return hint.cards?.length ? say('discard', { cards: hint.cards.map(nameOf).join(', ') }) : '';
+    case 'announce': return hint.chelem ? say('slam') : say('noSlam');
+    case 'play': return hint.card ? say('play', { card: nameOf(hint.card) }) : '';
     default: return '';
   }
+}
+
+const SURE = ['winsSure', 'lastWins']; // "the trick is yours": would sound like praise of the card just played
+
+/**
+ * What to say after a mistake: the fault, what the coach would have done, why (reasons that the
+ * review borrows from the hint), what it costs. Go lists all of them in f.reasons.
+ */
+export function feedbackLines(f, view) {
+  const borrowed = new Set((f.best?.reasons || []).map((r) => r.code));
+  const faults = f.reasons.filter((r) => r.code !== 'cost' && !borrowed.has(r.code));
+  const why = f.reasons.filter((r) => borrowed.has(r.code) && !(faults.length && SURE.includes(r.code)));
+  const cost = f.reasons.filter((r) => r.code === 'cost');
+  const say = (list) => reasonTexts(list, view);
+  // The main fault and the better choice come first: the panel may fold what follows.
+  return [...say(faults.slice(0, 1)), actionText(f.best, 'did'), ...say([...why, ...faults.slice(1), ...cost])].filter(Boolean);
+}
+
+/** What is going on and what to do about it, for the top of the panel. */
+export function phaseText(view) {
+  const taker = view.taker === 0;
+  switch (view.phase) {
+    case 'bidding': return t('coach.phase.bidding.bid');
+    case 'calling': return taker ? t('coach.phase.calling.call') : t('table.coach.phase.call');
+    case 'discarding': return taker ? t('coach.phase.discarding.discard') : t('table.coach.phase.dog');
+    case 'announcing': if (taker) return t('coach.phase.announcing.announce'); break;
+    case 'playing': case 'trickDone':
+      if (view.awaiting === 'play') return view.trick.plays.length ? t('coach.phase.playing.follow') : t('coach.phase.playing.lead');
+      break;
+    case 'scored': case 'matchOver': return t('table.coach.phase.scored');
+    case 'cancelled': return t('table.coach.phase.redeal');
+    default: return t('table.coach.phase.deal');
+  }
+  if (taker) return t('table.coach.phase.attack');
+  return view.iAmPartner ? t('table.coach.phase.partner') : t('table.coach.phase.defence');
 }

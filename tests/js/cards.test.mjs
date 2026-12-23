@@ -2,7 +2,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  allCards, cardBack, cardMarkup, cardName, cardSvg, parseCard, setIndexLetters,
+  allCards, cardBack, cardMarkup, cardName, cardSvg, syncCardWords, parseCard, setIndexLetters,
 } from '../../static/js/cards/index.js';
 import { pipLayout } from '../../static/js/cards/pips.js';
 
@@ -157,4 +157,13 @@ test('cardMarkup builds the structure of cards.css', () => {
   const hidden = cardMarkup(null);
   assert.match(hidden, /card-back/);
   assert.ok(!hidden.includes('data-card'));
+});
+
+test('the words printed on the cards follow the language', () => {
+  const words = { fr: 'Excuse', es: 'Excusa', en: 'The Excuse' };
+  for (const [lang, word] of Object.entries(words)) {
+    syncCardWords((key) => (key === 'card.excuse' ? word : key));
+    assert.ok(cardSvg('EX').includes(word.replace('The ', '')), lang);
+    assert.ok(!cardSvg('EX').includes('The '), lang);
+  }
 });
