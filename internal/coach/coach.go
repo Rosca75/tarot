@@ -1,4 +1,15 @@
-// Package coach advises the human player in the learning mode.
+// Package coach advises the human player in the learning mode: what to do
+// (Suggest), and what to think of what they did (Review).
+//
+// It only receives a tarot.Observation, so it knows nothing that the player could
+// not know. It works in two halves:
+//
+//	think.go            what each action is worth, asked to the level 4 player
+//	facts.go, *_pros.go what is certain about the situation, and which principles
+//	                    speak for or against each action
+//
+// The advice is an action that is as good as the best one, or very nearly, and
+// that can be explained. reasons.go lists all the explanations.
 package coach
 
 import (
@@ -40,16 +51,61 @@ type Feedback struct {
 	Reasons []Reason `json:"reasons"`
 }
 
-// Coach gives hints and feedback.
-type Coach struct{ rng *rand.Rand }
+// Kinds of actions.
+const (
+	kindNone     = "none"
+	kindBid      = "bid"
+	kindCall     = "call"
+	kindDiscard  = "discard"
+	kindAnnounce = "announce"
+	kindPlay     = "play"
+)
+
+// Verdicts.
+const (
+	verdictGreat   = "great"
+	verdictOK      = "ok"
+	verdictMistake = "mistake"
+)
+
+// Coach gives hints and feedback. All its random draws come from one seed, so
+// that it always says the same thing about the same situation.
+type Coach struct{ seed uint64 }
 
 // New creates a coach.
-func New(rng *rand.Rand) *Coach { return &Coach{rng} }
+func New(rng *rand.Rand) *Coach { return &Coach{seed: rng.Uint64()} }
 
-// Suggest proposes an action for the player whose turn it is. Placeholder.
-func (c *Coach) Suggest(o tarot.Observation) Hint { return Hint{Kind: "none"} }
+// kindOf tells which decision the player has to make.
+func kindOf(o *tarot.Observation) string {
+	if o.Turn != o.Seat {
+		return kindNone
+	}
+	switch o.Phase {
+	case tarot.Bidding:
+		return kindBid
+	case tarot.Calling:
+		return kindCall
+	case tarot.Discarding:
+		return kindDiscard
+	case tarot.Announcing:
+		return kindAnnounce
+	case tarot.Playing:
+		return kindPlay
+	}
+	return kindNone
+}
 
-// Review judges the action a the player took in the situation before. Placeholder.
+// Suggest proposes an action for the player whose turn it is, with one to three
+// reasons. The kind is "none" if the player has nothing to decide.
+func (c *Coach) Suggest(o tarot.Observation) Hint {
+	return c.study(&o).hint()
+}
+
+// Review judges the action a that the player took in the situation before.
 func (c *Coach) Review(before tarot.Observation, a Action) Feedback {
-	return Feedback{Verdict: "ok", Kind: a.Kind}
+	s := c.study(&before)
+	if s == nil || s.kind != a.Kind {
+		return Feedback{Verdict: verdictOK, Kind: a.Kind, Best: Hint{Kind: kindNone}}
+	}
+	return s.review(a)
 }

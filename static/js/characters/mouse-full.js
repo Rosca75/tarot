@@ -35,7 +35,7 @@ function tail() {
 function body() {
   const feet = oval(79, 221, 19, 10, PINK) + oval(121, 221, 19, 10, PINK)
     + line('M70 222 v6 M79 223 v7 M130 222 v6 M121 223 v7', '#D86F87', 2);
-  const trunk = shape('M100 118 C132 118 142 160 140 186 C138 214 122 222 100 222 C78 222 62 214 60 186 C58 160 68 118 100 118Z', FUR)
+  const trunk = shape('M100 104 C130 104 142 158 140 186 C138 214 122 222 100 222 C78 222 62 214 60 186 C58 158 70 104 100 104Z', FUR)
     + oval(100, 180, 27, 33, BELLY);
   return feet + trunk;
 }

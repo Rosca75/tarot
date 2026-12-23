@@ -1,4 +1,67 @@
-// es strings, domain "menu". Flat object: 'dotted.key': 'text {param}'.
+// es strings, domain "menu": launch menu and new game.
 // The same keys and {params} must exist in fr, en, de and es (tests/js/i18n.test.mjs).
 export default {
+  // Launch menu
+  'menu.resume': 'Continuar',
+  'menu.play': 'Jugar',
+  'menu.learn': 'Aprender',
+  'menu.rules': 'Reglas',
+  'menu.stats': 'Estadísticas',
+  'menu.settings': 'Ajustes',
+  'menu.quit': 'Salir',
+  'menu.language': 'Idioma',
+  'menu.sound': 'Sonido',
+  'menu.soundOn': 'Activar el sonido',
+  'menu.soundOff': 'Quitar el sonido',
+  'menu.quitError': 'No se ha podido salir. Cierra la ventana directamente.',
+  // Pixel’s greeting, by moment of the day; .name when the player gave a name
+  'menu.hello.dawn': '¿Ya de pie? ¡Buenos días!',
+  'menu.hello.dawn.name': '¿Ya de pie, {name}?',
+  'menu.hello.day': '¡Hola! ¿Nos sentamos?',
+  'menu.hello.day.name': '¡Hola, {name}! ¿Nos sentamos?',
+  'menu.hello.dusk': '¡Buenas tardes! Queda un sitio.',
+  'menu.hello.dusk.name': '¡Buenas tardes, {name}! Queda un sitio.',
+  'menu.hello.night': '¡Buenas noches! ¿Una última mano?',
+  'menu.hello.night.name': '¡Buenas noches, {name}! ¿Una última mano?',
+  'menu.hello.save': 'Tu partida te espera.',
+  // What the regulars say when they are clicked
+  'menu.pixel.1': '¡Ay! Con un clic basta.',
+  'menu.pixel.2': '¿Doble clic? No soy de esa clase de ratones.',
+  'menu.pixel.3': '¡Pilas nuevas! Bueno, las del mando de la tele.',
+  'menu.pixel.4': 'Un bout no se tira. Un cruasán, tampoco.',
+  'menu.pixel.5': 'Hay una gata en esta mesa. Todo va bien.',
+  'menu.pixel.6': '¡Garde contra el perro! Y contra la gata.',
+  'menu.colette.1': 'Paso. Quizás.',
+  'menu.colette.2': 'No me mires las cartas.',
+  'menu.colette.3': 'Ya he perdido la cuenta de los triunfos.',
+  'menu.gaston': '¡¿Rucu?!',
+  // Names of the clickable characters, for screen readers
+  'menu.who.pixel': 'Pixel, el ratón',
+  'menu.who.colette': 'Colette, la gata',
+  'menu.who.gaston': 'Gaston, la paloma',
+  'menu.who.fan': 'Repartir otra mano',
+  // New game
+  'setup.title': 'Partida nueva',
+  'setup.players': 'Jugadores',
+  'setup.players.3': '24 cartas cada uno. Uno juega solo contra dos.',
+  'setup.players.4': 'El juego clásico: 18 cartas, uno solo contra tres.',
+  'setup.players.5': '15 cartas. Se llama a un rey: quien lo tiene es socio secreto.',
+  'setup.level': 'Nivel de los rivales',
+  'setup.deals': 'Número de manos',
+  'setup.endless': 'Sin fin',
+  'setup.coach': 'Con el entrenador',
+  'setup.coach.hint': 'Pixel te aconseja y comenta tus jugadas. La partida no cuenta en las estadísticas.',
+  'setup.name': 'Tu nombre',
+  'setup.name.placeholder': 'Tú',
+  'setup.start': 'Empezar',
+  'setup.cast': 'Los habituales se sientan al azar.',
+  // Starting while a saved game exists
+  'setup.replace.title': 'Ya tienes una partida en curso',
+  'setup.replace.text': 'Si empiezas una nueva, la anterior se borrará.',
+  'setup.replace.new': 'Partida nueva',
+  'setup.replace.resume': 'Seguir con la anterior',
+  // New game
+  'setup.deals.one': '{count} mano',
+  'setup.deals.other': '{count} manos',
+  'setup.table': 'La mesa: {players} jugadores',
 };

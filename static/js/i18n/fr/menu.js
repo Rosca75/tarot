@@ -1,4 +1,68 @@
-// fr strings, domain "menu". Flat object: 'dotted.key': 'text {param}'.
+// fr strings, domain "menu": launch menu and new game.
 // The same keys and {params} must exist in fr, en, de and es (tests/js/i18n.test.mjs).
+// French punctuation: no-break spaces (U+00A0 before a colon, U+202F before ! ? ;).
 export default {
+  // Launch menu
+  'menu.resume': 'Reprendre',
+  'menu.play': 'Jouer',
+  'menu.learn': 'Apprendre',
+  'menu.rules': 'Règles',
+  'menu.stats': 'Statistiques',
+  'menu.settings': 'Réglages',
+  'menu.quit': 'Quitter',
+  'menu.language': 'Langue',
+  'menu.sound': 'Son',
+  'menu.soundOn': 'Activer le son',
+  'menu.soundOff': 'Couper le son',
+  'menu.quitError': 'Impossible de quitter. Fermez la fenêtre directement.',
+  // Pixel’s greeting, by moment of the day; .name when the player gave a name
+  'menu.hello.dawn': 'Déjà debout ? Bonjour !',
+  'menu.hello.dawn.name': 'Déjà debout, {name} ?',
+  'menu.hello.day': 'Bonjour ! On s’installe ?',
+  'menu.hello.day.name': 'Bonjour {name} ! On s’installe ?',
+  'menu.hello.dusk': 'Bonsoir ! Il reste une place.',
+  'menu.hello.dusk.name': 'Bonsoir {name} ! Il reste une place.',
+  'menu.hello.night': 'Bonsoir ! Une dernière donne ?',
+  'menu.hello.night.name': 'Bonsoir {name} ! Une dernière donne ?',
+  'menu.hello.save': 'Votre partie vous attend.',
+  // What the regulars say when they are clicked
+  'menu.pixel.1': 'Aïe ! Un clic suffit.',
+  'menu.pixel.2': 'Double-clic ? Je ne suis pas ce genre de souris.',
+  'menu.pixel.3': 'Piles neuves ! Enfin, celles de la télécommande.',
+  'menu.pixel.4': 'Un bout, ça ne se jette pas. Le croissant non plus.',
+  'menu.pixel.5': 'Il y a un chat à cette table. Tout va bien.',
+  'menu.pixel.6': 'Garde contre le chien ! Et contre le chat.',
+  'menu.colette.1': 'Je passe. Peut-être.',
+  'menu.colette.2': 'On ne regarde pas mes cartes.',
+  'menu.colette.3': 'Vous m’avez fait perdre le compte des atouts.',
+  'menu.gaston': 'Rrrou ?!',
+  // Names of the clickable characters, for screen readers
+  'menu.who.pixel': 'Pixel, la souris',
+  'menu.who.colette': 'Colette, le chat noir',
+  'menu.who.gaston': 'Gaston, le pigeon',
+  'menu.who.fan': 'Changer les cartes de la main',
+  // New game
+  'setup.title': 'Nouvelle partie',
+  'setup.players': 'Joueurs',
+  'setup.players.3': '24 cartes chacun. Le preneur joue seul contre deux.',
+  'setup.players.4': 'Le jeu classique. 18 cartes, le preneur seul contre trois.',
+  'setup.players.5': '15 cartes. Le preneur appelle un roi : son partenaire reste secret.',
+  'setup.level': 'Niveau des adversaires',
+  'setup.deals': 'Nombre de donnes',
+  'setup.endless': 'Sans fin',
+  'setup.coach': 'Avec le coach',
+  'setup.coach.hint': 'Pixel conseille et commente vos coups. La partie ne compte pas dans les statistiques.',
+  'setup.name': 'Votre nom',
+  'setup.name.placeholder': 'Vous',
+  'setup.start': 'Commencer',
+  'setup.cast': 'Les habitués prennent place au hasard.',
+  // Starting while a saved game exists
+  'setup.replace.title': 'Une partie est déjà en cours',
+  'setup.replace.text': 'Si vous en commencez une nouvelle, l’ancienne sera effacée.',
+  'setup.replace.new': 'Nouvelle partie',
+  'setup.replace.resume': 'Reprendre l’ancienne',
+  // New game
+  'setup.deals.one': '{count} donne',
+  'setup.deals.other': '{count} donnes',
+  'setup.table': 'La table : {players} joueurs',
 };

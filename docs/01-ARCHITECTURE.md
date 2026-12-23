@@ -118,7 +118,7 @@ func NewSimFrom(SimSetup{Players, Leader, Taker, Partner, Bid, Called, Chelem, H
 
 ### internal/ai
 ```go
-type Level int  // 1..4
+type Level int  // 1..4: Noisette, CafeCreme, Espresso, Ristretto
 type Player interface {
     Bid(o tarot.Observation) tarot.Bid
     Call(o tarot.Observation) tarot.Card
@@ -126,9 +126,36 @@ type Player interface {
     Announce(o tarot.Observation) bool
     Play(o tarot.Observation) (tarot.Card, tarot.Poignee)
 }
-func New(level Level, rng *rand.Rand) Player
+func New(level Level, rng *rand.Rand) Player                               // normal budget
+func NewWithBudget(level Level, rng *rand.Rand, budget Budget) Player      // tests: small, no clock
 ```
-An illegal answer from an AI is a bug; `app` falls back to the first legal action and logs it.
+An illegal answer from an AI is a bug; `app` falls back to the first legal action and logs it. The players keep no
+memory between two calls (everything is read again from the observation), so a saved game can resume with new ones.
+
+For the coach, what level 4 thinks of every possible action:
+```go
+type Budget struct{ Worlds, Setup int; Time time.Duration; Workers int }   // imagined deals per card / per bid, call or
+                                                                           // discard; clock limit (0 = none); threads (0 = all)
+func NormalBudget() Budget
+type Option struct{ Card tarot.Card; Bid tarot.Bid; Cards []tarot.Card; Chelem bool; Value, Win, Slam float64 }
+func Evaluate(o tarot.Observation, budget Budget, rng *rand.Rand) []Option // nil if o.Seat has nothing to do
+func EvaluateDiscard(o tarot.Observation, cards []tarot.Card, budget Budget, rng *rand.Rand) []Option
+func Recommend(o tarot.Observation, options []Option) int                  // index of what level 4 would choose
+```
+- `Value` is the average score of the player at the end of the deal (points of the match, multiplier included), `Win` the
+  chance that their side wins the deal, `Slam` the chance that it takes every trick. Compare values within one call only.
+- Bidding: one option per legal bid (`Bid`). Calling: one per callable card (`Card`). Playing: one per legal card, in card
+  order; interchangeable cards (the 3 and the 4 of a suit) get the same value.
+- Discarding: about ten good discards (`Cards`), not all of them. To judge the player's own discard with the others:
+  `EvaluateDiscard(o, theirs, budget, rng)`, whose first option is `theirs`. An extra option with `Chelem` true appears when
+  a slam is likely. Announcing: two options, `Chelem` false and true.
+- **Do not simply take the highest `Value`.** `Recommend` is the advice to give: it starts from the natural option (level 3's)
+  and leaves it only when another one is better almost surely; it also avoids moves that no person would understand. After
+  `EvaluateDiscard`, `Recommend` returns 0 unless another discard is clearly better than theirs.
+- The noise on the gap between two cards is about 1 point for a defender and 3 for the taker at multiplier 1 with the normal
+  budget, up to 5 when the contract hangs on this card; it grows with the multiplier. A smaller gap means nothing. The same
+  seed gives the same values if the clock does not cut the search.
+- Level 4 itself imagines fewer deals (`enough` in `master.go`): in tournaments more did not make it stronger.
 
 ### internal/coach
 ```go
@@ -172,7 +199,7 @@ All return a value, never reject for a rule error: `Update.error` holds the code
 ```ts
 Settings { language:'fr'|'en'|'de'|'es', sound:boolean, volume:0..1, speed:'slow'|'normal'|'fast',
            fourColours:boolean, playerName:string, confirmPlay:boolean, tableTheme:'jardin'|'zinc'|'nuit',
-           lessonsDone:string[], lastConfig:Config }
+           lessonsDone:string[], lastConfig:Config|null }   // "" language = follow the system (Bootstrap.locale)
 Config   { players:3|4|5, level:1|2|3|4, deals:number /* 0 = endless */, coach:boolean, seed?:number }
 
 Update   { error:string, events:Event[], view:View, feedback:Feedback|null }
@@ -194,7 +221,8 @@ View {
   dog:{count:number, cards:Card[]|null, location:'table'|'taker'|'defence'|'none'},
   trick:{number:number, total:number, leader:number, plays:[{seat,card}], winning:number /* seat, -1 */},
   lastTrick:{leader, plays, winner}|null,
-  coach:{attackPoints:Half, defencePoints:Half, attackOudlers:number, target:Half, trumpsSeen:Card[]}|null, // coach mode
+  coach:{sidesKnown:boolean, attackPoints:Half, defencePoints:Half, attackOudlers:number, target:Half,
+         trumpsSeen:Card[]}|null,         // coach mode, once there is a taker; points are 0 while !sidesKnown
   result:DealResult|null, history:[{deal:number, contract:string, taker:number, made:boolean, scores:number[]}]
 }
 DealResult { taker, partner, bid, made, points:Half, target:Half, oudlers:Card[], diff:number,
@@ -203,6 +231,44 @@ DealResult { taker, partner, bid, made, points:Half, target:Half, oudlers:Card[]
              hands:Card[][], dog:Card[], discard:Card[] }   // everything is revealed at the end
 Event { type, seat?, card?, cards?, bid?, … }
 ```
+How the bridge behaves:
+- `error` is a `RuleError` code, or `unknown`. A request that makes no sense now (no game, `Advance` while the
+  human must act) gives `wrongPhase`; a human action during a computer player's turn gives `notYourTurn`.
+  Nothing changes then: a loop on `Advance` must stop on a non-empty `error`. Without a game, `view.gameId` is `""`.
+- `NewGame` only emits `gameStart`; the first `Advance` deals. `NextDeal` deals at once (no `gameStart`).
+- A petit sec or a deal where everybody passed has phase `cancelled` and `awaiting: none`; the next `Advance` deals.
+- With a Petite or a Garde the dog is revealed in the same update as `contract` (or `call`), with `dog.location:
+  'table'` and the human's hand not yet holding it; the next `Advance` emits `dogTaken`.
+- The last trick is collected and scored in one step (`trickWon` … `dealScored`, then `matchOver`).
+  `matchOver.ranking` is the list of seats, best first (equal scores in seat order).
+- `seats[].name` is the character id; the human has `name: ""` and `character: "you"` (show `playerName`).
+- `config.seed` is never sent back. `NewGame` stores the config (without seed) as `settings.lastConfig`.
+- The match is saved after every step (`save.json`), and the save is deleted when the match ends. Every random
+  draw is derived from the seed and the position in the match, so a resumed game continues identically (level 4
+  also has a time limit, which a slow machine can hit).
+
+`Stats` (the `stats` of `Bootstrap` and of `ResetStats`, stored in `stats.json`). Coach-mode games are not counted.
+
+```ts
+Stats    { version:1, totals:StatLine, tables:TableStats[] }   // tables: only those played, sorted by players then level
+TableStats = StatLine & { players:3|4|5, level:1|2|3|4 }
+StatLine {
+  deals:number, dealsWon:number,          // scored deals; won = the human's score for the deal is > 0
+  matches:number, matchesWon:number,      // finished matches (an endless one counts when abandoned); won = first or tied first
+  contracts:{ petite:Tally, garde:Tally, gardeSans:Tally, gardeContre:Tally },  // the human as taker
+  partner:Tally,                          // the human as the called partner (5 players)
+  defence:Tally,                          // the human in defence; made = the contract was defeated
+  totalScore:number,                      // sum of the human's deal scores (may be negative)
+  bestDealScore:number,                   // best score of one deal, 0 if none was positive
+  slams:{ announced:number, made:number },// human taker: announced, and all tricks won (announced or not)
+  petitAuBout:number,                     // deals where the bonus went to the human's side
+  poignees:{ simple:number, double:number, triple:number },   // declared by the human
+  streak:{ current:number, best:number }  // consecutive deals won
+}
+Tally    { taken:number, made:number }
+```
+`totals` is kept by Go (not to be recomputed by summing `tables`: its streak is over all deals in order).
+
 Event types, in the order they can occur: `gameStart`, `deal{dealer}`, `petitSec{seat}`, `bid{seat,bid}`, `allPass`,
 `contract{seat,bid}`, `call{seat,card}`, `dogReveal{cards}`, `dogTaken{seat}`, `discardDone{seat,trumps:Card[]}`,
 `chelem{seat}`, `poignee{seat,level,cards}`, `play{seat,card}`, `partnerRevealed{seat}`,
